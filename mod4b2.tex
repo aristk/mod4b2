@@ -186,7 +186,7 @@ Here and below we absorb phases into the uses of a signal. We have $w\notin\{x,y
 
 \newpage
 \step{A single reader of $T$ must be of type \AND}
-Suppose the only reader is $U=T\xor v$. If $v=x$ or $v=y$, the two gates reduce to at most one since $x\xor v$ is constant or already available as $Q$. Otherwise replace $T$ and $U$ by two consecutive gates at the position of $U$,
+Suppose the only reader of $T$ is $U=T\xor v$. If $v=w$, then $U=x$ up to phase, contradicting minimality. Similarly, $v=x$ gives $U=w$ up to phase. If $v=y$, a single gate computing $Q\xor w$ replaces both $T$ and $U$. In all other cases, replace $T$ and $U$ by two consecutive gates at the position of $U$,
 \[
                T'=w\xor v,\qquad U'=x\xor T'.
 \]
@@ -197,10 +197,10 @@ If $T$ has just one reader, take $\tau$ to be the blocking value at that reader.
 \[
                     x=w(z)\xor\tau,\qquad y=1\xor x .
 \]
-Replace $Q$ by $1$ and $T$ by $\tau$. These are the only two uses of $x$. A possible second use of $y$ occurs after $T$ and can be supplied by $w$ up to phase, without a cycle. By~\eqref{eq:opposite} the resulting circuit computes $g$. The substitution saves two gates and leaves all their original readers in place before constant propagation. In particular $T$ does not itself read $Q$, since $w\ne Q$.
+Replace $Q$ by $1$ and $T$ by $\tau$. These are the only two uses of $x$. A possible second use of $y$ occurs after $T$ and can be supplied by $w$ up to phase, without a cycle. By~\eqref{eq:opposite} the resulting circuit computes $g$. The substitution saves two gates.
 
 \step{Counting distinct readers}
-Both $Q$ and $T$ have readers in the original circuit. Indeed, $T$ changes on switching the pair and $Q$ is constant under the substitution, whereas $g$ is nonconstant because $n-2\ge3$. Every gate reading $Q$ or $T$ can now be bypassed. If there are at least three distinct readers we are done. If there are exactly two, one of them is constant and lies downstream of $T$. Indeed, either $T$ has a unique reader blocked by $\tau$, or both gates read $T$ and at least one also reads $Q$. This constant gate has a successor since $g$ is nonconstant. If its only successor is the other reader, the latter now has two constant arguments and itself has a successor. In either case we save a third gate.
+Both $Q$ and $T$ have readers in the original circuit. Indeed, $T$ changes on switching the pair and $Q$ is constant under the substitution, whereas $g$ is nonconstant because $n-2\ge3$. Since $w\ne Q$, $T$ does not itself read $Q$. Every original reader of $Q$ or $T$ therefore survives the substitution and can now be bypassed. If there are at least three distinct readers we are done. If there are exactly two, one of them is constant and lies downstream of $T$. Indeed, either $T$ has a unique reader blocked by $\tau$, or both gates read $T$ and at least one also reads $Q$. This constant gate has a successor since $g$ is nonconstant. If its only successor is the other reader, the latter now has two constant arguments and itself has a successor. In either case we save a third gate.
 
 \step{Why a single common reader is impossible}
 Suppose $Q$ and $T$ have only one reader between them. By the argument above this reader is $B=(Q\xor\alpha)(T\xor\beta)$ up to phase. Here $w$ is independent of the pair even before fixing $Q$, since $Q$ feeds only $B$. Fix $z$ with $g(z)=1$. Then $|z|\equiv r-1\pmod4$, so the target as a function of $(x,y)$ is exactly $x\xor y$.
@@ -351,7 +351,7 @@ Only $A$ remains. It must use $q,z$, and $q$ must flip on each of the $x$ and $y
 
 On the unit vectors, $x,y,z$ each isolate their own vector, and $q$ isolates the $z$ vector. Thus $u$ and $v$ give different partitions. Two unit vectors agree on $u$ but differ on $v$. They agree on $A$, hence on $B$, so $G$ accepts both values of $v$ for that value of $B$. All heavy inputs must have the other value of $B$.
 
-Every primary input takes both values on heavy inputs. If $v=q$, suppose by symmetry that $u=x$. The outputs at $100$ and $110$ differ with $x,z$ fixed, forcing $q(1,0)\ne q(1,1)$. Thus $q$ differs also at $101$ and $111$. In either case $G$ rejects both values of $v$ at the heavy value of $B$. Therefore $B$ alone determines $D$, contradicting minimality.
+Every primary input takes both values on heavy inputs. If $v=q$, suppose by symmetry that $u=x$. The outputs at $100$ and $110$ differ with $x,z$ fixed, forcing $q(1,0)\ne q(1,1)$. Hence $q$ takes different values at $101$ and $111$. In either case, $G$ rejects both values of $v$ when $B$ has its common value on heavy inputs. On every light input $B$ must therefore take the opposite value. Thus $B$ computes $D$ up to phase in three gates, contradicting Lemma~\ref{lem:three}.
 \end{proof}
 
 \begin{lemma}\label{lem:four}
@@ -394,7 +394,7 @@ for every residue $s$. Indeed the first step preserves $n-2r$ and the floor term
 \end{proof}
 
 \step{Formalization}
-The proof in \href{https://github.com/aristk/mod4b2}{Lean 4.32.2} uses only the standard toolchain. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. The key statements in Sections~\ref{sec:four} and~\ref{sec:three} are \texttt{private\_path}, \texttt{joint\_size} and \texttt{one\_hot\_four}. Section~\ref{sec:finish} gives \texttt{lower\_bound}. The final comparison uses explicit circuits in \texttt{Mod4B2.MainTheorem}.
+The \href{https://github.com/aristk/mod4b2}{Lean 4.32.2 proof} uses only the standard toolchain. The function \texttt{construct} in \texttt{UpperBound.lean} builds the circuits of Section~\ref{sec:upper}. In \texttt{MainTheorem.lean}, \texttt{build n r} calls \texttt{construct (List.range n) r}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. Sections~\ref{sec:four} and~\ref{sec:three} give \texttt{private\_path}, \texttt{joint\_size} and \texttt{one\_hot\_four}. Section~\ref{sec:finish} gives \texttt{lower\_bound}.
 
 \begin{thebibliography}{9}\small
 \bibitem{Stockmeyer}
