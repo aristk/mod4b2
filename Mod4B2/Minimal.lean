@@ -133,14 +133,6 @@ theorem Gate.Parity.other (h : g.Parity) (hr : g.Reads u) :
   · obtain ⟨p,hp⟩ := h.eval hl ht
     exact ⟨v,p,.inl hl,.inr ⟨hl,ht⟩,fun x => (hp x).trans (by rw [Bool.xor_comm (v x)])⟩
 
-private theorem rows (o : Op) (h : ∀ a, o a false ≠ o a true) (a b : Bool) :
-    o a b = (o a false ^^ b) := by
-  cases b
-  · simp
-  have ht := h a
-  revert ht
-  cases o a false <;> cases o a true <;> decide
-
 private theorem analyze (o : Op) :
     (∃ p, ∀ a b, o a b = ((a ^^ b) ^^ p)) ∨
     (∃ c, ∀ b, o c b = o c false) ∨ (∀ a b, o a b = o false b) := by
@@ -148,12 +140,13 @@ private theorem analyze (o : Op) :
   · by_cases he : o false false = o true false
     · right; right
       intro a b
-      cases a <;> simp only [rows o h _ b,he]
+      rw [unary_phase (h a) b,unary_phase (h false) b]
+      cases a <;> simp [he]
     · left
       refine ⟨o false false,fun a b => ?_⟩
-      rw [rows o h]
-      cases a <;> cases b <;> revert he <;>
-        cases o false false <;> cases o true false <;> decide
+      have ha : o a false = (o false false ^^ a) :=
+        unary_phase (p := fun v => o v false) he a
+      rw [unary_phase (h a) b,ha,Bool.xor_assoc,Bool.xor_comm (o false false)]
   · right; left
     apply Classical.byContradiction
     intro hn

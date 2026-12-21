@@ -47,11 +47,6 @@ structure Counter (s : List Nat) (e : Bool) (C : Net) : Prop where
 
 variable {i j k l : Nat} {s : List Nat} {e : Bool} {C : Net}
 
-theorem count_cons (i : Nat) (s : List Nat) (x : Input) :
-    (i::s).countP x = s.countP x + (x i).toNat := by
-  rw [List.countP_cons]
-  cases x i <;> rfl
-
 theorem init_two (i j : Nat) (e : Bool) : Counter [i,j] e (initTwo i j e) := by
   refine ⟨by simp [initTwo,validNet,Wire.valid],by simp [initTwo],?_,?_⟩
   · intro x

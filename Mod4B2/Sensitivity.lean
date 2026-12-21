@@ -16,23 +16,6 @@ majority, which accepts the origin and the three unit vectors.
 def FullChange (s : List Nat) (u : Signal) : Prop :=
   ∀ x, s.countP x = 1 → u x ≠ u blank
 
-theorem bool_eq_of_ne {a b c : Bool} (ha : a ≠ c) (hb : b ≠ c) : a = b := by
-  rcases two_values a b c with h|h|h
-  · exact h
-  · contradiction
-  · contradiction
-
-theorem bool_ne_iff_not {a b : Bool} : a ≠ b ↔ a = !b := by
-  cases a <;> cases b <;> decide
-
-theorem bool_both {p : Bool → Prop} {a b : Bool} (hn : a ≠ b) (ha : p a) (hb : p b) :
-    ∀ c, p c := by
-  intro c
-  rcases two_values c a b with h|h|h
-  · exact h ▸ ha
-  · exact h ▸ hb
-  · contradiction
-
 variable {s : List Nat} {i j k : Nat} {u v w f : Signal} {C : Program}
 
 @[simp] theorem blank_count (s : List Nat) : s.countP blank = 0 :=

@@ -27,7 +27,7 @@ theorem pair_bound {n r : Nat} (hl : 4 ≤ n) (hr : n ≠ 4 ∨ r%2 = 0) :
   by_cases h : n = 4
   · subst n
     have := hr.resolve_left (by simp)
-    rw [bound_large (by decide),bound,formula]
+    rw [bound_large (by omega),bound,formula]
     split <;> split <;> (try split) <;> omega
   have hn : 5 ≤ n := by omega
   rw [bound_large (by omega),bound_large hn,formula_pair hn]
@@ -37,9 +37,9 @@ theorem two_bound {n r : Nat} (hn : n = 4 ∨ (n = 5 ∧ r%2 = 1)) :
     bound (n+1) r ≤ bound n (lowerResidue r (decide (r%2 = 0))) + 2 := by
   have he := odd_choice r
   rcases hn with rfl|⟨rfl,hr⟩
-  · rw [bound_large (by decide),formula,bound]
+  · rw [bound_large (by omega),formula,bound]
     split <;> split <;> (try split) <;> omega
-  · rw [bound_large (by decide),bound_large (by decide),formula,formula]
+  · rw [bound_large (by omega),bound_large (by omega),formula,formula]
     split <;> split <;> omega
 
 theorem lower_bound {s : List Nat} {C : Program} {r : Nat}

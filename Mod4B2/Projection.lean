@@ -91,7 +91,7 @@ theorem force (b : Bool) :
   intro x
   have hl : flipPair i j u x i = u x := pair_left _ _ _ _ _
   rw [he,hl,hu x]
-  cases w (flipPair i j u x) <;> cases p <;> cases b <;> rfl
+  rw [Bool.xor_assoc _ _ p,Bool.xor_comm _ b,xor_cancel]
 
 theorem not_t : ¬ Unary t.out (test s r) := by
   obtain ⟨u,_,_,_,_,_,_,he⟩ := h.force false

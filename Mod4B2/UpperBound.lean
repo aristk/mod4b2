@@ -89,21 +89,14 @@ theorem fourEqual_correct (i j k l r : Nat) (h : r%4 = 0) :
   refine ⟨by simp [fourEqual,Circuit.valid,Circuit.size,validNet,Wire.valid],?_,
     by simp [fourEqual,Circuit.size,bound,h]⟩
   funext x
-  have hn : [i,j,k,l].countP x ≤ 4 := List.countP_le_length
-  have hp : [i,j,k,l].countP x %4 = r%4 ↔
-      [i,j,k,l].countP x = 0 ∨ [i,j,k,l].countP x = 4 := by omega
-  have he : [i,j,k,l].countP x = 4 ↔
-      x i = true ∧ x j = true ∧ x k = true ∧ x l = true := by
-    simpa using List.countP_eq_length (l := [i,j,k,l]) (p := x)
+  have hr : test [i,j,k,l] r = test [i,j,k,l] 0 := by
+    funext y
+    simp [test,h]
+  rw [hr,equal_four]
   apply Bool.eq_iff_iff.mpr
-  simp only [fourEqual,Circuit.eval,id,value_top,value_earlier,value_input,bit,test,
-    Bool.and_eq_true_iff,decide_eq_true_eq,hp,he]
-  simp [List.countP_eq_zero]
-  constructor
-  · rintro ⟨hkl,hjk,hij⟩
-    rw [hij,hjk,hkl]
-    cases x l <;> simp
-  · rintro (⟨hi,hj,hk,hl⟩|⟨hi,hj,hk,hl⟩) <;> simp [hi,hj,hk,hl]
+  simp only [fourEqual,Circuit.eval,id,value_top,value_earlier,value_input,bit,
+    Bool.and_eq_true_iff,decide_eq_true_eq]
+  exact ⟨fun ⟨a,b,c⟩ => ⟨c,b,a⟩,fun ⟨a,b,c⟩ => ⟨c,b,a⟩⟩
 
 theorem assemble_realizes (i r : Nat) (hl : 2 ≤ s.length)
     (hb : formula (i::s).length r = bound (i::s).length r) :

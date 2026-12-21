@@ -58,16 +58,16 @@ theorem diagonal {o : Op} (h : Factors o (fun a b => a ^^ b)) (a b : Bool) :
     (by rw [e]))
   obtain ⟨x,rfl⟩ := bool_onto hp a
   obtain ⟨y,rfl⟩ := bool_onto hq b
-  have hpx : p (!x) = !p x := bool_ne_iff_not.mp (by cases x; exact hp.symm; exact hp)
-  have hqy : q (!y) = !q y := bool_ne_iff_not.mp (by cases y; exact hq.symm; exact hq)
+  have hpx : p (!x) = !p x := Bool.eq_not_of_ne (by cases x; exact hp.symm; exact hp)
+  have hqy : q (!y) = !q y := Bool.eq_not_of_ne (by cases y; exact hq.symm; exact hq)
   rw [← hpx,← hqy]
   apply bool_eq_of_ne (c := o (p (!x)) (q y))
   · intro e
     have := hf _ _ _ _ e
-    cases x <;> cases y <;> contradiction
+    exact (Bool.eq_not_self _).mp ((Bool.xor_left_inj.mp this))
   · intro e
     have := hf _ _ _ _ e
-    cases x <;> cases y <;> contradiction
+    exact (Bool.not_eq_self _).mp (Bool.xor_right_inj.mp this)
 
 theorem incompatible {o : Op} (hx : Factors o (fun a b => a ^^ b))
     (hn : Factors o (fun a b => !(a || b))) : False := by
@@ -77,7 +77,7 @@ theorem incompatible {o : Op} (hx : Factors o (fun a b => a ^^ b))
   have hq : q true ≠ q false := fun e => Bool.noConfusion (hf false true false false
     (by rw [e]))
   apply Bool.noConfusion (hf false false true true ?_)
-  rw [bool_ne_iff_not.mp hp,bool_ne_iff_not.mp hq]
+  rw [Bool.eq_not_of_ne hp,Bool.eq_not_of_ne hq]
   exact diagonal hx _ _
 
 theorem face_factor {f : Signal} {o : Op}
@@ -114,10 +114,20 @@ theorem no_meeting (hs : s.Nodup) (hl : 3 ≤ s.length) (hi : i ∈ s) (hj : j �
   · apply face_factor ho hu hv hk hc x
     intro a b
     rw [point,pair_test hs hp,hx]
-    cases a <;> cases b <;> rfl
+    have hl : b.toNat + a.toNat < 4 :=
+      Nat.lt_of_le_of_lt (Nat.add_le_add b.toNat_le a.toNat_le) (by omega)
+    apply Bool.eq_iff_iff.mpr
+    rw [decide_eq_true_eq,Nat.zero_add,Nat.mod_eq_of_lt hl,Bool.xor_comm a]
+    exact bit_sum_one _ _
   · apply face_factor ho hu hv hk hc y
     intro a b
     rw [point,pair_test hs hp,hy]
-    cases a <;> cases b <;> rfl
+    have hl : 1 + b.toNat + a.toNat < 4 := by
+      have := a.toNat_le
+      have := b.toNat_le
+      omega
+    apply Bool.eq_iff_iff.mpr
+    rw [decide_eq_true_eq,Nat.mod_eq_of_lt hl]
+    simp [Nat.add_assoc,and_comm]
 
 end Mod4B2

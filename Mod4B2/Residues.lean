@@ -106,8 +106,7 @@ theorem pair_count (hs : s.Nodup) (hp : s.Perm (i::j::t)) (u v : Signal) (x : In
   simp only [List.nodup_cons, List.mem_cons, not_or] at hn
   have hcount : t.countP (pair i j u v x) = t.countP x :=
     (setBit_count hn.1.2 _ _).trans (setBit_count hn.2.1 _ _)
-  rw [hp.countP_eq,List.countP_cons,List.countP_cons,pair_left,pair_right hn.1.1,hcount]
-  cases u x <;> cases v x <;> rfl
+  rw [hp.countP_eq,count_cons,count_cons,pair_left,pair_right hn.1.1,hcount]
 
 theorem opposite (hs : s.Nodup) (hp : s.Perm (i::j::t)) (r : Nat) (u : Signal) :
     test s r ∘ pair i j u (fun x => !(u x)) = test t (r+3) := by
@@ -121,5 +120,24 @@ theorem pair_test (hs : s.Nodup) (hp : s.Perm (i::j::t)) (r : Nat)
     test s r (pair i j (fun _ => a) (fun _ => b) x) =
     decide ((t.countP x + b.toNat + a.toNat) % 4 = r % 4) := by
   simp only [test,pair_count hs hp]
+
+/-- Weight zero modulo four on four bits means all adjacent bits agree. -/
+theorem equal_four (i j k l : Nat) (x : Input) :
+    test [i,j,k,l] 0 x = decide (x i = x j ∧ x j = x k ∧ x k = x l) := by
+  have hn : [i,j,k,l].countP x ≤ 4 := List.countP_le_length
+  have hp : [i,j,k,l].countP x %4 = 0%4 ↔
+      [i,j,k,l].countP x = 0 ∨ [i,j,k,l].countP x = 4 := by omega
+  have he : [i,j,k,l].countP x = 4 ↔
+      x i = true ∧ x j = true ∧ x k = true ∧ x l = true := by
+    simpa using List.countP_eq_length (l := [i,j,k,l]) (p := x)
+  apply Bool.eq_iff_iff.mpr
+  simp only [test,decide_eq_true_eq,hp,he]
+  simp [List.countP_eq_zero]
+  symm
+  constructor
+  · rintro ⟨hij,hjk,hkl⟩
+    rw [hij,hjk,hkl]
+    cases x l <;> simp
+  · rintro (⟨hi,hj,hk,hl⟩|⟨hi,hj,hk,hl⟩) <;> simp [hi,hj,hk,hl]
 
 end Mod4B2

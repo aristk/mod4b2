@@ -74,7 +74,7 @@ theorem Minimum.only_pair (h : Minimum S f (g::C)) {u v : Signal}
 theorem distinguish (hs : t.Nodup) (hl : 2 ≤ t.length) (r : Nat) {a b : Nat}
     (hab : a < b) (hb : b ≤ 2) :
     ∃ x : Input, decide ((t.countP x+a)%4 = r%4) ≠ decide ((t.countP x+b)%4 = r%4) := by
-  have hr : r%4 < 4 := Nat.mod_lt _ (by decide)
+  have hr : r%4 < 4 := Nat.mod_lt _ (by omega)
   by_cases ha : (r%4+4-a)%4 ≤ 2
   · obtain ⟨x,hx⟩ := realize_count hs (Nat.le_trans ha hl)
     refine ⟨x,?_⟩
@@ -91,12 +91,10 @@ theorem distinguish (hs : t.Nodup) (hl : 2 ≤ t.length) (r : Nat) {a b : Nat}
 theorem Gate.pigeonhole (g : Gate) :
     ∃ a b c d : Bool, b.toNat + a.toNat < d.toNat + c.toNat ∧ g.op a b = g.op c d := by
   by_cases h : g.op false false = g.op true false
-  · exact ⟨false,false,true,false,by decide,h⟩
+  · exact ⟨false,false,true,false,by simp,h⟩
   by_cases k : g.op true false = g.op true true
-  · exact ⟨true,false,true,true,by decide,k⟩
-  refine ⟨false,false,true,true,by decide,?_⟩
-  revert h k
-  cases g.op false false <;> cases g.op true false <;> cases g.op true true <;> decide
+  · exact ⟨true,false,true,true,by simp,k⟩
+  exact ⟨false,false,true,true,by simp,bool_eq_of_ne h (Ne.symm k)⟩
 
 theorem Minimum.repeated (h : Minimum (inputs s) (test s r) (g::C))
     (hs : s.Nodup) (hl : 4 ≤ s.length) (hi : i ∈ s) (hj : j ∈ s) (hne : i ≠ j)
@@ -109,7 +107,7 @@ theorem Minimum.repeated (h : Minimum (inputs s) (test s r) (g::C))
     simp only [List.length_cons] at this
     omega
   obtain ⟨a,b,c,d,hab,he⟩ := g.pigeonhole
-  obtain ⟨x,hx'⟩ := distinguish ht hlen r hab (by cases d <;> cases c <;> decide)
+  obtain ⟨x,hx'⟩ := distinguish ht hlen r hab (Nat.add_le_add (Bool.toNat_le d) (Bool.toNat_le c))
   apply Classical.byContradiction
   intro hn
   have h1 : Avoids C (bit i) := fun u hu hr => hn ⟨u,hu,.inl hr⟩

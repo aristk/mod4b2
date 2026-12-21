@@ -89,14 +89,12 @@ theorem private_use (h : Computes S (g::(A ++ b::B)) f)
 
 theorem xor_flatten (u w z p q : Bool) :
     ((((u ^^ w) ^^ p) ^^ z) ^^ q) = ((u ^^ (w ^^ z)) ^^ (p ^^ q)) := by
-  cases u <;> cases w <;> cases z <;> cases p <;> cases q <;> rfl
+  rw [Bool.xor_right_comm _ p z]
+  simp only [Bool.xor_assoc]
 
 theorem xor_reorder (u w z p q : Bool) :
     ((((u ^^ w) ^^ p) ^^ z) ^^ q) = (((u ^^ z) ^^ w) ^^ (p ^^ q)) := by
   rw [xor_flatten,Bool.xor_comm w z,Bool.xor_assoc u z w]
-
-theorem xor_cancel (u v : Bool) : ((u ^^ v) ^^ v) = u := by
-  cases u <;> cases v <;> rfl
 
 /-- If the two outer leaves already have their parity available, merge
 the two gates, with arbitrary phases on the three parities. -/

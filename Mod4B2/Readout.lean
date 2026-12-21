@@ -69,7 +69,7 @@ theorem Counter.readout_value (h : Counter s e C) (i r : Nat) :
   by_cases he : e = !parity r
   · simp only [readout,↓reduceIte,value_top,value_earlier,value_input,bit,h.low,h.top,
       test,count_cons,finish,matchLow,matchHigh,he]
-  have hn : (!e) = !parity r := by revert he; cases e <;> cases parity r <;> decide
+  have hn : (!e) = !parity r := by rw [Bool.not_eq_not.mp he]
   simp only [readout,if_neg he,value_top,value_earlier,value_input,bit,h.low,h.top,
     test,count_cons,finish,matchLow,matchHigh,convert,hn]
 

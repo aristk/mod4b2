@@ -22,13 +22,6 @@ def Irreducible (F : Ternary) : Prop :=
 def Rigid (F : Ternary) : Prop :=
   Irreducible F ∧ Irreducible (fun a c b => F a b c) ∧ Irreducible (fun b c a => F a b c)
 
-theorem two_values (a b c : Bool) : a = b ∨ a = c ∨ b = c := by
-  by_cases h : a = b
-  · exact .inl h
-  have he : b = !a := by cases a <;> cases b <;> simp_all
-  rw [he]
-  cases c <;> cases a <;> simp
-
 theorem three_residuals {F : Ternary} (a b c d e g x y z : Bool)
     (h1 : F a b x ≠ F c d x) (h2 : F a b y ≠ F e g y)
     (h3 : F c d z ≠ F e g z) : Irreducible F := by
@@ -68,8 +61,8 @@ theorem triple_bits (hs : [i,j,k].Nodup) (a b c : Bool) :
 theorem triple_count (hs : [i,j,k].Nodup) (a b c : Bool) :
     [i,j,k].countP (triple i j k a b c) = a.toNat + b.toNat + c.toNat := by
   obtain ⟨ha,hb,hc⟩ := triple_bits hs a b c
-  simp only [List.countP_cons,ha,hb,hc,List.countP_nil]
-  cases a <;> cases b <;> cases c <;> rfl
+  simp only [count_cons,ha,hb,hc,List.countP_nil]
+  omega
 
 theorem list_three (hl : s.length = 3) : ∃ i j k, s = [i,j,k] := by
   match s with
@@ -208,11 +201,26 @@ theorem twisted_lower (hs : [i,j,k].Nodup) (h : Bool) :
   · exact fun _ _ _ => (triple_bits hs _ _ _).1
   · intro a b c
     rw [parity2,(triple_bits hs _ _ _).1,(triple_bits hs _ _ _).2.1]
-    cases a <;> cases b <;> rfl
+    exact xor_cancel_left _ _
   · exact fun _ _ _ => (triple_bits hs _ _ _).2.2
   · intro a b c
     rw [lowWeight,triple_count hs]
-    cases b <;> cases a <;> cases c <;> simp [twisted]
+    cases b
+    · have h1 : a.toNat + a.toNat + c.toNat = 1 ↔ a = false ∧ c = true := by
+        rw [← Bool.toNat_eq_zero,← Bool.toNat_eq_one]
+        omega
+      apply Bool.eq_iff_iff.mpr
+      simp [twisted,h1]
+      constructor
+      · rintro (⟨ha,hc⟩|⟨hh,ha,_⟩)
+        · exact ⟨ha,.inr hc⟩
+        · exact ⟨ha,.inl hh⟩
+      · rintro ⟨ha,hh⟩
+        by_cases hc : c = true
+        · exact .inl ⟨ha,hc⟩
+        · exact .inr ⟨hh.resolve_right hc,ha,Bool.eq_false_iff.mpr hc⟩
+    · simp only [Bool.xor_true,bit_complement_sum,twisted,↓reduceIte]
+      simp
 
 /-- Exactly one and at most one both need four gates on three inputs. -/
 theorem four_gates {h : Bool} (hs : s.Nodup) (hl : s.length = 3)

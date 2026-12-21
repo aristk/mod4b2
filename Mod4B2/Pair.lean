@@ -131,7 +131,7 @@ theorem side : ∃ w p, before s q P w ∧ w ≠ bit i ∧ w ≠ bit j ∧ w ≠
   intro x
   rw [he,hd]
   simp only [bit]
-  cases x i <;> cases x j <;> cases d <;> cases p <;> rfl
+  rw [← Bool.xor_assoc (x i),xor_cancel_left]
 
 theorem no_q : ¬ t.Reads q.out := by
   intro hr
@@ -145,7 +145,7 @@ theorem no_q : ¬ t.Reads q.out := by
   intro x
   rw [he,ha]
   simp only [bit]
-  cases x i <;> cases x j <;> cases a <;> cases p <;> rfl
+  rw [← Bool.xor_assoc (x i),xor_cancel_left]
 
 end PairCase
 end Mod4B2

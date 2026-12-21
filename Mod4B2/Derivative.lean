@@ -39,7 +39,7 @@ variable {i a k : Nat} {S T U : Pool} {u v w f : Signal} {C : Program} {o : Op}
 
 theorem derivative_formula (p q b : Bool) (o : Op) :
     (o p b ^^ o q b) = ((p ^^ q) && (o false b ^^ o true b)) := by
-  cases p <;> cases q <;> simp [Bool.xor_comm]
+  exact unary_difference (fun a => o a b) p q
 
 theorem Blind.base (h : Blind i v) (x : Input) :
     v (setBit i true x) = Mod4B2.base i v x :=
@@ -129,8 +129,8 @@ theorem Track.output (h : Track T i u a k) (hu : Unary u f) (hn : ¬ Fixed f) :
     exact hn ⟨p false,fun z => by rw [hp]; cases u z <;> simp [e]⟩
   have eq : ∀ b c, (p b ^^ p c) = (b ^^ c) := by
     intro b c
-    have := bool_ne_iff_not.mp hdiff
-    cases b <;> cases c <;> simp [this]
+    have hflip : (p false ^^ p true) = true := by rw [Bool.eq_not_of_ne hdiff,Bool.not_xor_self]
+    rw [unary_difference,hflip,Bool.and_true]
   have he : deriv i f = deriv i u := by funext x; simp only [deriv,hp,eq]
   have lift : ∀ v, Controls i u v → Controls i f v := by
     intro v hv x y hx hy hx'

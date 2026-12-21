@@ -16,8 +16,8 @@ def equalBits : Ternary := fun a b c => decide (a = b ∧ b = c)
 theorem equal_rigid : Rigid equalBits := by
   constructor
   · -- Equal pairs force the third input, and a mixed pair rejects.
-    apply three_residuals false false true true false true false false true <;> decide
-  constructor <;> apply three_residuals false false true true false true false false true <;> decide
+    apply three_residuals false false true true false true false false true <;> simp [equalBits]
+  constructor <;> apply three_residuals false false true true false true false false true <;> simp [equalBits]
 
 variable {s : List Nat} {i j k l : Nat} {g : Gate} {C : Program}
 
@@ -30,11 +30,6 @@ theorem equal_lower (hs : [i,k,l].Nodup) :
     (fun _ _ _ => (triple_bits hs _ _ _).2.2)
     (fun a b c => by simp only [(triple_bits hs a b c).1,
       (triple_bits hs a b c).2.1,(triple_bits hs a b c).2.2])
-
-theorem equal_four (i j k l : Nat) (x : Input) :
-    test [i,j,k,l] 0 x = decide (x i = x j ∧ x j = x k ∧ x k = x l) := by
-  simp only [test,List.countP_cons,List.countP_nil]
-  cases x i <;> cases x j <;> cases x k <;> cases x l <;> rfl
 
 theorem equal_side (hs : [i,j,k,l].Nodup) (b : Bool) :
     ∃ x y : Input, x i = b ∧ y i = b ∧ Except j x y ∧
@@ -75,7 +70,7 @@ theorem identify_lower (h : Minimum (inputs [i,j,k,l]) (test [i,j,k,l] 0) (g::C)
     intro hfix
     rw [he] at hfix
     exact equal_lower hs' ((hfix.free (S := inputs [i,k,l]) (u := zero) (.inl rfl)).cost.weaken
-      (by decide))
+      (by omega))
   obtain ⟨a,hu,hr⟩ := h.active (not_unary_of_fixed hq hf)
   have hand : a ∈ deleted ρ C := mem_deleted.mpr ⟨hu,hq.reader hr⟩
   obtain ⟨D,hD,hm⟩ := h.toComputes.restrict (identify_sim i j k l)

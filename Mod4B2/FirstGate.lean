@@ -99,7 +99,7 @@ theorem no_pair : ¬ Binary q (bit k) (atMostOne [i,j,k]) := by
   obtain ⟨o,ho⟩ := hb
   let F : Ternary := fun a b c => decide (a.toNat + b.toNat + c.toNat ≤ 1)
   have hi : Irreducible F := by
-    apply three_residuals false false true false true true true false false <;> decide
+    apply three_residuals false false true false true true true false false <;> simp [F]
   apply hi p o
   intro a b c
   have he := ho (triple i j k a b c)
@@ -209,9 +209,9 @@ theorem heavy_q (hu : early i j k q u) (hne : u ≠ q) (hs : SeparatesMajority i
     have hc := hs _ _ hq
       ((triple_bits h.names _ _ _).2.2.trans (triple_bits h.names _ _ _).2.2.symm) he hq
     have hx : atMostOne [i,j,k] (triple i j k a d false) = true :=
-      atMostOne_light (by rw [triple_count h.names,hw]; decide)
+      atMostOne_light (by rw [triple_count h.names,hw]; simp)
     have hy : atMostOne [i,j,k] (triple i j k true true false) = false :=
-      atMostOne_heavy (by rw [triple_count h.names]; decide)
+      atMostOne_heavy (by rw [triple_count h.names]; simp)
     rw [hx,hy] at hc
     contradiction
   have get : ∃ a d, (a = true ∨ d = true) ∧

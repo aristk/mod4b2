@@ -1,3 +1,5 @@
+import Mod4B2.Boolean
+
 set_option autoImplicit false
 
 namespace Mod4B2
@@ -19,6 +21,11 @@ abbrev Op := Bool → Bool → Bool
 def bit (i : Nat) : Signal := fun x => x i
 def zero : Signal := fun _ => false
 def inputs (s : List Nat) : Pool := fun w => w = zero ∨ ∃ i ∈ s, w = bit i
+
+theorem count_cons (i : Nat) (s : List Nat) (x : Input) :
+    (i::s).countP x = s.countP x + (x i).toNat := by
+  rw [List.countP_cons]
+  cases x i <;> rfl
 
 structure Gate where
   left : Signal

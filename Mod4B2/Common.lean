@@ -19,18 +19,21 @@ theorem opposite_corners (o : Op) :
   · exact .inl ⟨false,false,h⟩
   by_cases h' : o false true = o true false
   · exact .inl ⟨false,true,h'⟩
+  have row (b : Bool) : o true b = !o false (!b) := by
+    cases b
+    · exact Bool.eq_not_of_ne (Ne.symm h')
+    · exact Bool.eq_not_of_ne (Ne.symm h)
   right
   by_cases h0 : o false false = o false true
-  · left
+  · have flat (b : Bool) : o false b = o false false := by cases b <;> simp [h0]
+    left
     intro a b
-    cases a <;> cases b <;> revert h h' h0 <;>
-      cases o false false <;> cases o false true <;>
-      cases o true false <;> cases o true true <;> decide
+    cases a <;> simp only [row,flat]
   · right
     intro a b
-    cases a <;> cases b <;> revert h h' h0 <;>
-      cases o false false <;> cases o false true <;>
-      cases o true false <;> cases o true true <;> decide
+    cases a
+    · rfl
+    · rw [row,unary_phase h0 (!b),unary_phase h0 b,Bool.xor_not,Bool.not_not]
 
 theorem two_arguments {g : Gate} {u v : Signal} (hn : u ≠ v)
     (hu : g.Reads u) (hv : g.Reads v) : ∃ o : Op, ∀ z, g.out z = o (u z) (v z) := by
@@ -87,10 +90,13 @@ theorem distinguishes : ∃ z, ∀ x y, test s r (point i j z x y) ≠
   obtain ⟨z,hz⟩ := realize_count hd (k := (r+3)%4) (by omega)
   refine ⟨z,fun x y => ?_⟩
   simp only [point,pair_test h.names hp,hz]
-  have h0 : (r+3)%4 ≠ r%4 := by omega
-  have h1 : ((r+3)%4+1)%4 = r%4 := by omega
-  have h2 : ((r+3)%4+1+1)%4 ≠ r%4 := by omega
-  cases x <;> cases y <;> simp [h0,h1,h2]
+  have hit (u : Bool) : ((r+3)%4+y.toNat+u.toNat)%4 = r%4 ↔ (y ^^ u) = true := by
+    rw [← bit_sum_one]
+    have := y.toNat_le
+    have := u.toNat_le
+    omega
+  simp only [hit,Bool.xor_not]
+  simp
 
 theorem can_set (hno : Avoids P q.out) (z : Input) (c d : Bool) :
     ∃ x y, q.out (point i j z x y) = c ∧ q.out (point i j z (!x) y) = !c ∧
@@ -112,7 +118,7 @@ theorem can_set (hno : Avoids P q.out) (z : Input) (c d : Bool) :
     rw [xor_cancel,xor_cancel]
   have flip : ∀ a f g : Bool, ((!a ^^ f) ^^ g) = !((a ^^ f) ^^ g) := by
     intro a f g
-    cases a <;> cases f <;> cases g <;> rfl
+    rw [Bool.not_xor,Bool.not_xor]
   have hc : ((x ^^ y) ^^ p) = c := by rw [Bool.xor_comm x]; exact inv c p x
   exact ⟨x,y,by rw [hq',hc],by rw [hq',flip,hc],
     by rw [ht]; exact inv d b v,by rw [ht,flip,show ((x ^^ v) ^^ b) = d from inv d b v]⟩

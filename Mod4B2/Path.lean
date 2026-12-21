@@ -94,7 +94,7 @@ theorem Labels.charge (h : Labels s (x::y::R) I m)
     obtain ⟨B,hb,hb',hy⟩ := (h.restrict hj).drop y
     exact ⟨B,hb.trans hj,by simp only [List.length_cons]; omega,
       fun i hi hg => False.elim
-        (((ht.cases hg).resolve_left (hx i (hb.subset hi))) |> hy i hi)⟩
+        (hy i hi ((ht.cases hg).resolve_left (hx i (hb.subset hi))))⟩
 
 theorem Labels.advance (h : Labels s (x::y::R) I m)
     (hs : s.Nodup) (hl : 3 ≤ s.length) (ht : Takes g x y)
