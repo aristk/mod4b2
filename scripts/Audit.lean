@@ -32,6 +32,15 @@ example : complexity 4 1 = 7 := (exact_size 4 1).trans rfl
 example : complexity 4 2 = 6 := (exact_size 4 2).trans rfl
 example : complexity 4 3 = 7 := (exact_size 4 3).trans rfl
 
+example {s : List Nat} (hs : s.Nodup) (hl : s.length = 3) (n : Nat) :
+    Cost (inputs s) (atMostOne s) n ↔ 4 ≤ n :=
+  minority_size hs hl
+
+example {s : List Nat} (hs : s.Nodup) (hl : s.length = 3) (n : Nat) :
+    (∃ C u, Computes (inputs s) C (atMostOne s) ∧ Free (reach (inputs s) C) u ∧
+      FullChange s u ∧ C.length ≤ n) ↔ 5 ≤ n :=
+  joint_size hs hl
+
 #print axioms Mod4B2.exact_size
 #print axioms Mod4B2.optimal
 
