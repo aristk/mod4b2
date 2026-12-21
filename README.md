@@ -1,22 +1,75 @@
-# MOD₄ over B₂
+# The exact circuit size of modulo-four predicates
 
-[Read the research draft (PDF)](mod4b2.pdf) · [LaTeX source](mod4b2.tex)
+**Arist Kojevnikov** · [Preprint](mod4b2.pdf) · [LaTeX source](mod4b2.tex) · [Lean theorems](Mod4B2/MainTheorem.lean) · [Verification](https://github.com/aristk/mod4b2/actions/workflows/lean.yml)
 
-Let $C(n,r)$ be the minimum number of binary Boolean gates needed to recognize inputs of Hamming weight congruent to $r$ modulo four. Negations, constants and fan-out are free.
+Let $C(n,r)$ be the minimum number of gates needed to recognize $n$-bit words of Hamming weight congruent to $r$ modulo four. Each gate computes an arbitrary Boolean function of two inputs over the full binary basis $B_2$. Fan-out, constants and negations are free.
 
-For $n\ge 5$ the draft proves
+For every $n\ge 5$ and every residue $r$,
 
 $$
 C(n,r)=\left\lfloor\frac{5n}{2}\right\rfloor-3-[n\equiv 2r\pmod 4].
 $$
 
-For divisibility by four, the extra gate is saved exactly when $4\mid n$. The exceptional value at four inputs is $C(4,0)=5$.
+The brackets denote an indicator. For divisibility by four, the extra gate is saved exactly when $4\mid n$. The table gives all smaller cases.
 
-| Pages | Argument |
+| $n$ | $r=0$ | $r=1$ | $r=2$ | $r=3$ |
+| ---: | ---: | ---: | ---: | ---: |
+| 0, 1 | 0 | 0 | 0 | 0 |
+| 2 | 1 | 1 | 1 | 0 |
+| 3 | 2 | 4 | 4 | 2 |
+| 4 | 5 | 7 | 6 | 7 |
+
+## Verify the proof
+
+The project uses Lean 4.32.2 with no external packages. With [Elan](https://github.com/leanprover/elan) installed, run these commands from the repository root.
+
+```sh
+lake build --log-level=warning --wfail
+lake env lean scripts/Audit.lean
+lake env leanchecker --fresh Mod4B2
+```
+
+The [audit](scripts/Audit.lean) checks the public statements and the transitive axiom dependencies of every library declaration. It permits only `propext`, `Classical.choice` and `Quot.sound`. The last command replays the proofs in a fresh environment. The proof uses Boolean identities, structural arguments about circuits and integer arithmetic. It uses no circuit enumeration, SAT solver, native decision procedure or admitted lemma.
+
+## Use the results
+
+```lean
+import Mod4B2
+
+open Mod4B2
+
+#check exact_size
+#check main_theorem
+#check optimal
+
+example : complexity 4 1 = 7 := (exact_size 4 1).trans rfl
+#eval (build 100 0).size  -- 246
+#eval (build 100 1).size  -- 247
+```
+
+`exact_size` identifies the independently defined minimum with [`bound n r`](Mod4B2/Formula.lean) for all natural numbers $n,r$. The residue is reduced modulo four. `main_theorem` gives the displayed formula. `optimal` proves that `build n r` is a valid circuit, computes the predicate on every input, has the stated size and is no larger than any other implementation.
+
+Print an optimal circuit for exactly one set bit among four inputs with
+
+```sh
+lake env lean --run scripts/Print.lean 4 1
+```
+
+The two arguments are $n$ and $r$. Each `g` line is one gate in [algebraic normal form](Mod4B2/Polynomial.lean) over $\mathbb F_2$. Addition is XOR and multiplication is AND. The primary inputs start at `x0`. The final `out` line is a free unary readout.
+
+## Guide to the proof
+
+| Preprint | Lean entry points |
 | --- | --- |
-| 1–2 | Exact values and the five-gate update for a pair of inputs |
-| 3–4 | Gate elimination with the substitution $x\oplus y=1$ |
-| 5–6 | Why testing for exactly one set bit among four requires seven gates |
-| 7 | Small cases and induction on $n$ |
+| Circuit model | [Concrete gates and wire addresses](Mod4B2/Network.lean), [semantic circuits](Mod4B2/Circuits.lean) |
+| §2. Two more inputs for five gates | [Carry identity](Mod4B2/Encoding.lean), [counter](Mod4B2/Counter.lean), [constructor](Mod4B2/UpperBound.lean) |
+| §3. Eliminating three or five gates | [Reassociation of XOR gates](Mod4B2/Delay.lean), [`Minimum.descend`](Mod4B2/Elimination.lean) |
+| §4. A path for Boolean differentiation | [`private_path`](Mod4B2/Path.lean), [chain rule](Mod4B2/Derivative.lean), [derivative circuit](Mod4B2/Differentiate.lean) |
+| §5. Three-input circuits and sensitivity | [Three residual functions](Mod4B2/Three.lean), [joint lower bound](Mod4B2/Majority.lean), [sharpness](Mod4B2/Sharpness.lean), [`one_hot_four`](Mod4B2/OneHot.lean) |
+| §6. Completing the lower bound | [Small cases](Mod4B2/Small.lean), [induction](Mod4B2/LowerBound.lean), [exact size and optimality](Mod4B2/MainTheorem.lean) |
 
-Build from this directory with `tectonic mod4b2.tex`.
+The critical case is $C(4,1)\ge7$. Differentiating along a unique path gives the complement of three-bit majority, which costs four gates. If the path contains just one XOR, the derivative circuit also supplies a wire that changes at every unit vector relative to the origin. Computing both requires five gates. Parity realizes the extra wire at that cost.
+
+## Preprint and citation
+
+Run `tectonic mod4b2.tex` to rebuild the PDF. See [CITATION.cff](CITATION.cff) for the preferred citation, [Zenodo deposit instructions](docs/zenodo.md) for the archive and [LICENSE](LICENSE) for the Apache 2.0 license.

@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "Please cite the preprint when using this proof or circuit construction."
+type: software
+title: "The exact circuit size of modulo-four predicates"
+authors:
+  - family-names: Kojevnikov
+    given-names: Arist
+repository-code: "https://github.com/aristk/mod4b2"
+version: "1.0.0"
+license: Apache-2.0
+abstract: "We determine the minimum number of gates over the full binary Boolean basis needed to recognize inputs of Hamming weight congruent to r modulo four. For n at least five the minimum is floor(5n/2) minus three, with one further gate saved exactly when n is congruent to 2r modulo four. We also give the exact values for smaller inputs. A two-bit counter attains the bound. The lower bound uses gate elimination and Boolean differentiation along a single path. The Lean 4 formalization proves optimality for every input length and residue without enumerating circuits and includes an executable circuit constructor."
+keywords:
+  - Boolean circuits
+  - circuit complexity
+  - symmetric Boolean functions
+  - MOD 4
+  - gate elimination
+  - Boolean derivatives
+  - Lean 4
+  - formal verification
+preferred-citation:
+  type: unpublished
+  status: preprint
+  title: "The exact circuit size of modulo-four predicates"
+  authors:
+    - family-names: Kojevnikov
+      given-names: Arist
+  year: 2026
+  version: "1.0.0"
+  url: "https://github.com/aristk/mod4b2/blob/c9dbaf52e9def5a7be469a2bb2f9753405e88387/mod4b2.pdf"
