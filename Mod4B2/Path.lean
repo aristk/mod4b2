@@ -7,10 +7,9 @@ namespace Mod4B2
 /-!
 # A private path in a circuit of size at most 2n − 2
 
-Follow each original input until its signal is used more than once.
-Each repeated use loses at most one label. Two surviving labels cannot
-meet, by the XOR and NOR faces. This leaves a private path from some
-input to the output.
+Follow each primary input to the first wire read twice. Before that
+wire, two paths cannot meet by the XOR and NOR faces. Their first
+branching wires must therefore be different.
 -/
 
 open Classical
@@ -21,169 +20,119 @@ def Private (u : Signal) : Program → Prop
   | [] => True
   | g::C => (g.Reads u → Avoids C u) ∧ Private (nextWire g u) C
 
-structure Labels (s : List Nat) (L : List Signal) (I : List Nat) (m : Nat → Signal) : Prop where
-  names : I.Nodup
-  inside : I ⊆ s
-  marked : ∀ i ∈ I, m i ∈ L
-  unique : ∀ i ∈ I, ∀ j ∈ I, m i = m j → i = j
-  alone : ∀ i ∈ I, ∀ w ∈ L, w ≠ m i → Blind i w
+noncomputable def firstBranch (u : Signal) : Program → Signal
+  | [] => u
+  | g::C => if g.Reads u ∧ Used C u then u else firstBranch (nextWire g u) C
 
-variable {i j : Nat} {s I J : List Nat} {L R K : List Signal}
-variable {m : Nat → Signal} {x y w : Signal} {g : Gate} {C : Program}
+variable {i j : Nat} {s : List Nat} {S : Pool} {u v f : Signal} {g : Gate} {C : Program}
 
-theorem Labels.start (hs : s.Nodup) : Labels s (s.map bit) s bit := by
-  refine ⟨hs,fun _ h => h,fun i hi => List.mem_map.mpr ⟨i,hi,rfl⟩,
-    fun _ _ _ _ he => bit_inj he,?_⟩
-  intro i _ w hw hn
-  obtain ⟨k,_,rfl⟩ := List.mem_map.mp hw
-  exact fun _ _ hxy => hxy k fun e => hn (congrArg bit e)
-
-theorem Labels.perm (h : Labels s L I m) (hp : L.Perm K) : Labels s K I m :=
-  ⟨h.names,h.inside,fun i hi => hp.mem_iff.mp (h.marked i hi),h.unique,
-    fun i hi w hw => h.alone i hi w (hp.mem_iff.mpr hw)⟩
-
-theorem Labels.restrict (h : Labels s L I m) (hj : J.Sublist I) : Labels s L J m :=
-  ⟨h.names.sublist hj,fun _ hi => h.inside (hj.subset hi),
-    fun i hi => h.marked i (hj.subset hi),
-    fun i hi j hj' => h.unique i (hj.subset hi) j (hj.subset hj'),
-    fun i hi => h.alone i (hj.subset hi)⟩
-
-theorem Labels.drop (h : Labels s L I m) (u : Signal) :
-    ∃ J : List Nat, J.Sublist I ∧ I.length ≤ J.length + 1 ∧ ∀ i ∈ J, m i ≠ u := by
-  by_cases hu : ∃ i ∈ I, m i = u
-  · obtain ⟨i,hi,he⟩ := hu
-    refine ⟨I.erase i,List.erase_sublist,by rw [List.length_erase_of_mem hi]; omega,?_⟩
-    intro j hj hq
-    have e := h.unique j (List.mem_of_mem_erase hj) i hi (hq.trans he.symm)
-    exact h.names.not_mem_erase (e ▸ hj)
-  · exact ⟨I,.refl _,by omega,fun i hi e => hu ⟨i,hi,e⟩⟩
-
-theorem Takes.cases (ht : Takes g x y) (hw : g.Reads w) : w = x ∨ w = y := by
-  rcases ht with ⟨h1,h2⟩ | ⟨h1,h2⟩ <;> rcases hw with e|e
-  · exact .inl (e.symm.trans h1)
-  · exact .inr (e.symm.trans h2)
-  · exact .inr (e.symm.trans h1)
-  · exact .inl (e.symm.trans h2)
-
-theorem Takes.two (h1 : g.Reads x) (h2 : g.Reads y) (hne : x ≠ y) : Takes g x y := by
-  rcases h1 with e|e <;> rcases h2 with f|f
-  · exact False.elim (hne (e.symm.trans f))
-  · exact .inl ⟨e,f⟩
-  · exact .inr ⟨f,e⟩
-  · exact False.elim (hne (e.symm.trans f))
-
-theorem Labels.charge (h : Labels s (x::y::R) I m)
-    (ht : Takes g x y) (hn : (x::y::R).Nodup) (hk : Retains x y R K) :
-    ∃ J : List Nat, J.Sublist I ∧ I.length + R.length ≤ J.length + K.length ∧
-      ∀ i ∈ J, g.Reads (m i) → m i ∉ K := by
-  simp only [List.nodup_cons,List.mem_cons,not_or] at hn
-  have hr : ∀ i, g.Reads (m i) → m i ∉ R := by
-    intro i hi
-    rcases ht.cases hi with e|e
-    · exact e.symm ▸ hn.1.2
-    · exact e.symm ▸ hn.2.1
-  rcases hk with rfl|rfl|rfl|rfl
-  · exact ⟨I,.refl _,Nat.le_refl _,fun i _ => hr i⟩
-  · obtain ⟨J,hj,he,hx⟩ := h.drop x
-    exact ⟨J,hj,by simp only [List.length_cons]; omega,fun i hi hg =>
-      fun hw => hr _ hg ((List.mem_cons.mp hw).resolve_left (hx i hi))⟩
-  · obtain ⟨J,hj,he,hy⟩ := h.drop y
-    exact ⟨J,hj,by simp only [List.length_cons]; omega,fun i hi hg =>
-      fun hw => hr _ hg ((List.mem_cons.mp hw).resolve_left (hy i hi))⟩
-  · obtain ⟨J,hj,he,hx⟩ := h.drop x
-    obtain ⟨B,hb,hb',hy⟩ := (h.restrict hj).drop y
-    exact ⟨B,hb.trans hj,by simp only [List.length_cons]; omega,
-      fun i hi hg => False.elim
-        (hy i hi ((ht.cases hg).resolve_left (hx i (hb.subset hi))))⟩
-
-theorem Labels.advance (h : Labels s (x::y::R) I m)
-    (hs : s.Nodup) (hl : 3 ≤ s.length) (ht : Takes g x y)
-    (hk : Retains x y R K) (hn : Live (test s 1) C (g.out::K))
-    (hdrop : ∀ i ∈ I, g.Reads (m i) → m i ∉ K) :
-    Labels s (g.out::K) I (fun i => nextWire g (m i)) := by
-  have kept : ∀ i ∈ I, ¬ g.Reads (m i) → m i ∈ K := by
-    intro i hi hu
-    have hr : m i ∈ R := by
-      rcases List.mem_cons.mp (h.marked i hi) with he|hm
-      · rcases ht with ⟨e,_⟩|⟨_,e⟩
-        · exact False.elim (hu (.inl (e.trans he.symm)))
-        · exact False.elim (hu (.inr (e.trans he.symm)))
-      rcases List.mem_cons.mp hm with he|hm
-      · rcases ht with ⟨_,e⟩|⟨e,_⟩
-        · exact False.elim (hu (.inr (e.trans he.symm)))
-        · exact False.elim (hu (.inl (e.trans he.symm)))
-      exact hm
-    rcases hk with rfl|rfl|rfl|rfl <;> simp [hr]
-  have off : ∀ i ∈ I, g.Reads (m i) → ∀ w ∈ K, Blind i w := by
-    intro i hi hg w hw
-    exact h.alone _ hi _ (hk.sub.subset hw) (fun e => hdrop i hi hg (e ▸ hw))
-  have read : ∀ v, g.Reads v → v ∈ x::y::R := by
-    intro v hv
-    rcases ht.cases hv with rfl|rfl <;> simp
-  have hnew := (List.nodup_cons.mp hn.unique).1
-  refine ⟨h.names,h.inside,?_,?_,?_⟩
-  · intro i hi
-    by_cases e : g.Reads (m i)
-    · simp [nextWire,e]
-    · simp [nextWire,e,kept i hi e]
-  · intro i hi j hj he
-    by_cases hx : g.Reads (m i) <;> by_cases hy : g.Reads (m j) <;>
-      simp only [nextWire,hx,hy,↓reduceIte] at he
-    · by_cases e : m i = m j
-      · exact h.unique i hi j hj e
-      have hne : i ≠ j := fun e' => e (congrArg m e')
-      exact False.elim (no_meeting hs hl (h.inside hi) (h.inside hj) hne
-        (Takes.two hx hy e) (h.alone _ hj _ (h.marked _ hi) e)
-        (h.alone _ hi _ (h.marked _ hj) (Ne.symm e))
-        (fun w hw => ⟨off _ hi hx w hw,off _ hj hy w hw⟩) hn.best.toComputes)
-    · exact False.elim (hnew (he.symm ▸ kept j hj hy))
-    · exact False.elim (hnew (he ▸ kept i hi hx))
-    · exact h.unique i hi j hj he
-  · intro i hi w hw he
-    by_cases hx : g.Reads (m i)
-    · simp only [nextWire,hx,↓reduceIte] at he
-      exact off i hi hx w ((List.mem_cons.mp hw).resolve_left he)
-    · simp only [nextWire,hx,↓reduceIte] at he
-      rcases List.mem_cons.mp hw with rfl|hw
-      · have hb : ∀ a, g.Reads a → Blind i a :=
-          fun a ha => h.alone i hi a (read _ ha) (fun e => hx (e ▸ ha))
-        exact (hb g.left (.inl rfl)).binary (hb g.right (.inr rfl))
-          ⟨g.op,fun _ => rfl⟩
-      · exact h.alone i hi _ (hk.sub.subset hw) he
-
-theorem Labels.survivor (h : Labels s L I m) (hs : s.Nodup) (hl : 3 ≤ s.length)
-    (hc : Live (test s 1) C L) (hn : C.length + 1 < I.length + L.length) :
-    ∃ i ∈ I, Private (m i) C := by
-  induction C generalizing L I m with
-  | nil =>
-    have := hc.last rfl
-    cases I with
-    | nil => simp at hn; omega
-    | cons i I => exact ⟨i,List.mem_cons_self,trivial⟩
+private theorem branch_repeated (h : ¬ Private u C) : Repeated C (firstBranch u C) := by
+  induction C generalizing u with
+  | nil => exact False.elim (h trivial)
   | cons g C ih =>
-    obtain ⟨x,y,R,hp,ht⟩ := hc.first
-    have hb := hc.perm hp
-    obtain ⟨K,hk,hc',hm⟩ := hb.next ht
-    obtain ⟨J,hj,he,hdrop⟩ := (h.perm hp).charge ht hb.unique hk
-    have h' := ((h.perm hp).restrict hj).advance hs hl ht hk hc' hdrop
-    have ht' : C.length + 1 < J.length + (g.out::K).length := by
-      rw [hp.length_eq] at hn
-      simp only [List.length_cons] at hn ⊢
-      omega
-    obtain ⟨i,hi,hu⟩ := ih h' hc' ht'
-    have hi' := hj.subset hi
-    refine ⟨i,hi',?_,hu⟩
-    intro hr a ha ha'
-    exact hdrop i hi hr ((hm _).mpr ⟨(h.perm hp).marked i hi',a,ha,ha'⟩)
+    rw [firstBranch]
+    split
+    · next ht => exact ht.1.repeat ht.2
+    · next ht => exact (ih (u := nextWire g u)
+        (fun hp => h ⟨fun hr a ha ha' => ht ⟨hr,a,ha,ha'⟩,hp⟩)).cons g
+
+/-- A path cannot return to a different signal already available at the cut. -/
+private theorem branch_old (hm : Minimum S f C) (hv : S v) (he : firstBranch u C = v) :
+    u = v := by
+  induction C generalizing S u with
+  | nil => exact he
+  | cons g C ih =>
+    rw [firstBranch] at he
+    split at he
+    · exact he
+    have e := ih hm.rest (.inl hv) he
+    unfold nextWire at e
+    split at e
+    · exact False.elim (hm.fresh (Free.of_mem (e.symm ▸ hv)))
+    · exact e
+
+/-- Among the old signals still read, only u can depend on input i. -/
+private structure Isolated (i : Nat) (u : Signal) (S : Pool) (C : Program) : Prop where
+  mem : S u
+  blind : ∀ w, S w → Used C w → w ≠ u → Blind i w
+
+private theorem Isolated.start (hi : i ∈ s) : Isolated i (bit i) (inputs s) C := by
+  refine ⟨bit_mem hi,?_⟩
+  rintro w (rfl|⟨j,_,rfl⟩) _ hn
+  · exact fun _ _ _ => rfl
+  · exact fun _ _ he => he j (fun e => hn (congrArg bit e))
+
+private theorem Isolated.next (h : Isolated i u S (g::C)) (hg : g.Ready S)
+    (hn : ¬ (g.Reads u ∧ Used C u)) : Isolated i (nextWire g u) (put S g.out) C := by
+  constructor
+  · unfold nextWire
+    split
+    · exact .inr rfl
+    · exact .inl h.mem
+  rintro w (hw|rfl) hu ne
+  · obtain ⟨a,ha,hr⟩ := hu
+    apply h.blind w hw ⟨a,List.mem_cons_of_mem _ ha,hr⟩
+    rintro rfl
+    have hno : ¬ g.Reads w := fun hread => hn ⟨hread,a,ha,hr⟩
+    exact ne (by simp [nextWire,hno])
+  · have aux : ∀ w, g.Reads w → Blind i w := by
+      intro w hr
+      apply h.blind w (hg.mem hr) ⟨g,List.mem_cons_self,hr⟩
+      rintro rfl
+      exact ne (by simp [nextWire,hr])
+    exact (aux _ (.inl rfl)).binary (aux _ (.inr rfl)) ⟨g.op,fun _ => rfl⟩
+
+private theorem different_branches (hs : s.Nodup) (hl : 3 ≤ s.length)
+    (hi : i ∈ s) (hj : j ∈ s) (hne : i ≠ j) (hm : Minimum S (test s 1) C)
+    (hu : Isolated i u S C) (hv : Isolated j v S C) (hne' : u ≠ v) :
+    firstBranch u C ≠ firstBranch v C := by
+  induction C generalizing S u v with
+  | nil => exact hne'
+  | cons g C ih =>
+    intro he
+    by_cases h1 : g.Reads u ∧ Used C u
+    · rw [firstBranch,if_pos h1] at he
+      exact hne' (branch_old hm hu.mem he.symm).symm
+    by_cases h2 : g.Reads v ∧ Used C v
+    · have ev : firstBranch v (g::C) = v := by rw [firstBranch,if_pos h2]
+      exact hne' (branch_old hm hv.mem (he.trans ev))
+    rw [firstBranch,if_neg h1,firstBranch,if_neg h2] at he
+    apply ih hm.rest (hu.next hm.legal.1 h1) (hv.next hm.legal.1 h2) _ he
+    unfold nextWire
+    split <;> split
+    · next ru rv =>
+        intro _
+        apply no_meeting hs hl hi hj hne (Takes.two ru rv hne')
+          (hv.blind _ hu.mem ⟨g,by simp,ru⟩ hne')
+          (hu.blind _ hv.mem ⟨g,by simp,rv⟩ hne'.symm) _ hm
+        rintro w hw ⟨a,ha,hr⟩
+        have used : Used (g::C) w := ⟨a,List.mem_cons_of_mem _ ha,hr⟩
+        exact ⟨hu.blind w hw used (by rintro rfl; exact h1 ⟨ru,a,ha,hr⟩),
+          hv.blind w hw used (by rintro rfl; exact h2 ⟨rv,a,ha,hr⟩)⟩
+    · exact fun e => hm.fresh (Free.of_mem (e.symm ▸ hv.mem))
+    · exact fun e => hm.fresh (Free.of_mem (e ▸ hu.mem))
+    · exact hne'
 
 theorem private_path (hs : s.Nodup) (hl : 3 ≤ s.length)
     (h : Minimum (inputs s) (test s 1) C) (hn : C.length + 2 ≤ 2*s.length) :
     ∃ i ∈ s, Private (bit i) C := by
+  apply Classical.byContradiction
+  intro no
+  let L := s.map (fun i => firstBranch (bit i) C)
+  have unique : L.Nodup := by
+    apply List.pairwise_map.mpr
+    exact List.Pairwise.imp_of_mem (fun hi hj ne =>
+      different_branches hs hl hi hj ne h (.start hi) (.start hj) (fun e => ne (bit_inj e))) hs
+  have rep : ∀ w ∈ L, Repeated C w := by
+    intro w hw
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hw
+    exact branch_repeated (fun hp => no ⟨i,hi,hp⟩)
   cases C with
-  | nil => exact False.elim ((test_vital hs (by omega)).not_free hs (by omega)
-      (by simpa using h.result))
+  | nil => exact (test_vital hs (by omega)).not_free hs (by omega) (by simpa using h.result)
   | cons g C =>
-    exact (Labels.start hs).survivor hs hl (test_live h hs (by omega))
-      (by rw [List.length_map]; omega)
+    have := h.extra_reads hs (by simp) (fun _ hi => (test_vital hs (by omega)).used h hi)
+      unique rep
+    simp only [L,List.length_map] at this
+    omega
 
 end Mod4B2

@@ -11,25 +11,20 @@ This predicate tests equality of all four bits. Identifying the
 operands of a first parity gate leaves the three-bit equality test.
 -/
 
-def equalBits : Ternary := fun a b c => decide (a = b ∧ b = c)
-
-theorem equal_rigid : Rigid equalBits := by
-  constructor
-  · -- Equal pairs force the third input, and a mixed pair rejects.
-    apply three_residuals false false true true false true false false true <;> simp [equalBits]
-  constructor <;> apply three_residuals false false true true false true false false true <;> simp [equalBits]
+def allEqual (s : List Nat) : Signal :=
+  fun x => decide (s.countP x = 0 ∨ s.countP x = s.length)
 
 variable {s : List Nat} {i j k l : Nat} {g : Gate} {C : Program}
 
 theorem equal_lower (hs : [i,k,l].Nodup) :
-    ¬ Cost (inputs [i,k,l]) (fun x => equalBits (x i) (x k) (x l)) 2 := by
-  rw [← scope_bits]
-  exact equal_rigid.lower (triple i k l)
-    (fun _ _ _ => (triple_bits hs _ _ _).1)
-    (fun _ _ _ => (triple_bits hs _ _ _).2.1)
-    (fun _ _ _ => (triple_bits hs _ _ _).2.2)
-    (fun a b c => by simp only [(triple_bits hs a b c).1,
-      (triple_bits hs a b c).2.1,(triple_bits hs a b c).2.2])
+    ¬ Cost (inputs [i,k,l]) (allEqual [i,k,l]) 2 := by
+  intro hc
+  have hr : ThreeRows [i,k,l] (allEqual [i,k,l]) := by
+    intro x y z hp
+    exact ⟨false,false,true,by simp [allEqual,hp.countP_eq,triple_count (hp.nodup_iff.mp hs)]⟩
+  obtain ⟨D,hm,hl⟩ := hc.minimum
+  obtain ⟨_,_,_,_,_,_,_,rfl,_⟩ := hr.shape hs rfl hm (by omega)
+  contradiction
 
 theorem equal_side (hs : [i,j,k,l].Nodup) (b : Bool) :
     ∃ x y : Input, x i = b ∧ y i = b ∧ Except j x y ∧
@@ -63,9 +58,16 @@ theorem identify_lower (h : Minimum (inputs [i,j,k,l]) (test [i,j,k,l] 0) (g::C)
   have hl : l ≠ j := Ne.symm hn.2.1.2
   have hq : Fixed (g.out ∘ ρ) := ⟨p,fun x => by
     simp [ρ,hp,setBit_ne hi]⟩
-  have he : test [i,j,k,l] 0 ∘ ρ = fun x => equalBits (x i) (x k) (x l) := by
+  have he : test [i,j,k,l] 0 ∘ ρ = allEqual [i,k,l] := by
     funext x
-    simp [ρ,equal_four,setBit_ne hi,setBit_ne hk,setBit_ne hl,equalBits]
+    apply Bool.eq_iff_iff.mpr
+    simp only [Function.comp_apply,ρ,test,allEqual,decide_eq_true_eq,count_cons,
+      setBit_ne hi,setBit_eq,setBit_ne hk,setBit_ne hl,List.countP_nil,List.length_cons,
+      List.length_nil]
+    have := Bool.toNat_le (x i)
+    have hk' := Bool.toNat_le (x k)
+    have hl' := Bool.toNat_le (x l)
+    omega
   have hf : ¬ Fixed (test [i,j,k,l] 0 ∘ ρ) := by
     intro hfix
     rw [he] at hfix
@@ -89,15 +91,12 @@ theorem equal_min (h : Minimum (inputs s) (test s 0) C) (hs : s.Nodup)
   | nil => have := needs_inputs h hs (by omega) (by omega); simp [hl] at this
   | cons g C =>
     by_cases hw : (g::C).length ≤ s.length
-    · obtain ⟨i,j,d,hp,ht,ha⟩ := (test_live h hs (by omega)).orient hw
+    · obtain ⟨i,j,d,hp,ht,ha⟩ := h.orient hs (fun _ hi => (test_vital hs (by omega)).used h hi) (.inl hw)
       have hd : d.length = 2 := by
         have := hp.length_eq
         simp only [List.length_cons] at this
         omega
-      obtain ⟨k,l,rfl⟩ : ∃ k l, d = [k,l] := by
-        match d with
-        | [k,l] => exact ⟨k,l,rfl⟩
-        | [] | [_] | _::_::_::_ => simp at hd
+      obtain ⟨k,l,rfl⟩ := list_two hd
       rw [inputs_perm hp,test_perm hp] at h
       exact identify_lower h (hp.nodup_iff.mp hs) ht ha
     omega

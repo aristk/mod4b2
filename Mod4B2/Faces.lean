@@ -17,7 +17,7 @@ distinguishes a pair on a diagonal.
 
 def Blind (i : Nat) (w : Signal) := ∀ x y, Except i x y → w x = w y
 
-variable {i j : Nat} {u v w : Signal} {s d : List Nat} {K : List Signal}
+variable {i j : Nat} {u v w : Signal} {s d : List Nat} {S : Pool}
 variable {g : Gate} {C : Program}
 
 theorem point_change_left (i j : Nat) (z : Input) (a b c : Bool) :
@@ -82,27 +82,26 @@ theorem incompatible {o : Op} (hx : Factors o (fun a b => a ^^ b))
 
 theorem face_factor {f : Signal} {o : Op}
     (ho : ∀ x, g.out x = o (u x) (v x)) (hu : Blind j u) (hv : Blind i v)
-    (hk : ∀ a ∈ K, Blind i a ∧ Blind j a) (hc : Computes (scope (g.out::K)) C f)
+    (hk : ∀ a, S a → Used C a → Blind i a ∧ Blind j a) (hc : Minimum S f (g::C))
     (z : Input) (F : Op) (he : ∀ a b, f (point i j z a b) = F a b) : Factors o F := by
   refine ⟨fun a => u (point i j z a false),fun b => v (point i j z false b),?_⟩
   intro a b c d hg
   rw [← he,← he]
-  apply hc.agree (fun _ => False)
-  · intro w hw _
-    rcases hw with rfl|hw
-    · rfl
-    rcases List.mem_cons.mp hw with rfl|hw
+  apply hc.rest.toComputes.agree (fun w => S w ∧ ¬ Used C w)
+  · rintro w (hw|rfl) hn
+    · have h := hk w hw (Classical.byContradiction fun e => hn ⟨hw,e⟩)
+      exact (h.1.head _ _ _ _ _).trans (h.2.tail _ _ _ _ _)
     · rw [ho,ho,hu.tail i z b false a,hu.tail i z d false c,
         hv.head j z a false b,hv.head j z c false d]
       exact hg
-    · exact ((hk _ hw).1.head _ _ _ _ _).trans ((hk _ hw).2.tail _ _ _ _ _)
-  · exact fun a _ h1 h2 _ => op_congr a.op (h1 id) (h2 id)
-  · exact fun _ hh => hh.elim
+  · intro t ht h1 h2 _
+    exact op_congr t.op (h1 fun h => h.2 ⟨t,ht,.inl rfl⟩) (h2 fun h => h.2 ⟨t,ht,.inr rfl⟩)
+  · exact fun _ h => hc.not_unary h.1
 
 theorem no_meeting (hs : s.Nodup) (hl : 3 ≤ s.length) (hi : i ∈ s) (hj : j ∈ s)
     (hne : i ≠ j) (ht : Takes g u v) (hu : Blind j u) (hv : Blind i v)
-    (hk : ∀ a ∈ K, Blind i a ∧ Blind j a)
-    (hc : Computes (scope (g.out::K)) C (test s 1)) : False := by
+    (hk : ∀ a, S a → Used C a → Blind i a ∧ Blind j a)
+    (hc : Minimum S (test s 1) (g::C)) : False := by
   obtain ⟨d,hp⟩ := split_pair hi hj hne
   have hd := (hp.nodup_iff.mp hs).tail.tail
   have he := hp.length_eq

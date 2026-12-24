@@ -78,14 +78,12 @@ theorem test_vital (hs : s.Nodup) (hr : r%4 ≤ s.length) : Vital s (test s r) :
   obtain ⟨x,hx⟩ := sensitive hs hi hr
   exact ⟨_,_,fun j hj => by simp only [setBit_ne hj],hx⟩
 
-theorem test_live (h : Minimum (inputs s) (test s r) (g::C)) (hs : s.Nodup)
-    (hr : r%4 ≤ s.length) : Live (test s r) (g::C) (s.map bit) :=
-  live_bits h hs fun _ hi => (test_vital hs hr).used h hi
-
 theorem needs_inputs (h : Minimum (inputs s) (test s r) C) (hs : s.Nodup)
     (hl : 2 ≤ s.length) (hr : r%4 ≤ s.length) : s.length ≤ C.length + 1 := by
   cases C with
   | nil => exact False.elim ((test_vital hs hr).not_free hs hl (by simpa using h.result))
-  | cons g C => simpa using (test_live h hs hr).width
+  | cons g C =>
+    simpa using h.extra_reads hs (by simp) (fun _ hi => (test_vital hs hr).used h hi)
+      (L := []) (by simp) (by simp)
 
 end Mod4B2

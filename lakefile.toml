@@ -1,5 +1,5 @@
 name = "mod4b2"
-version = "1.0.0"
+version = "0.1.0"
 defaultTargets = ["Mod4B2"]
 
 [[lean_lib]]

@@ -6,43 +6,11 @@ set_option autoImplicit false
 namespace Mod4B2
 
 /-!
-# Three-variable obstructions
+# Three-input circuits
 
-A two-gate computation on three inputs must pass one pair through a
-single bit. Three distinct residual functions of the remaining input
-rule this out. We will apply the same observation to different choices
-of coordinates.
+Three distinct restrictions force the first gate to have a repeated
+input. With three gates there is room for just one repeated read.
 -/
-
-abbrev Ternary := Bool → Bool → Bool → Bool
-
-def Irreducible (F : Ternary) : Prop :=
-  ∀ p o : Op, (∀ a b c, F a b c = o (p a b) c) → False
-
-def Rigid (F : Ternary) : Prop :=
-  Irreducible F ∧ Irreducible (fun a c b => F a b c) ∧ Irreducible (fun b c a => F a b c)
-
-theorem three_residuals {F : Ternary} (a b c d e g x y z : Bool)
-    (h1 : F a b x ≠ F c d x) (h2 : F a b y ≠ F e g y)
-    (h3 : F c d z ≠ F e g z) : Irreducible F := by
-  intro p o ho
-  rcases two_values (p a b) (p c d) (p e g) with h|h|h
-  · exact h1 (by rw [ho,ho,h])
-  · exact h2 (by rw [ho,ho,h])
-  · exact h3 (by rw [ho,ho,h])
-
-theorem Rigid.lower {F : Ternary} (h : Rigid F) {x y w f : Signal}
-    (point : Bool → Bool → Bool → Input)
-    (hx : ∀ a b c, x (point a b c) = a)
-    (hy : ∀ a b c, y (point a b c) = b)
-    (hw : ∀ a b c, w (point a b c) = c)
-    (hf : ∀ a b c, f (point a b c) = F a b c) :
-    ¬ Cost (scope [x,y,w]) f 2 := by
-  intro hc
-  rcases two_gate_split hc with ⟨p,o,ho⟩|⟨p,o,ho⟩|⟨p,o,ho⟩
-  · exact h.1 p o fun a b c => by simp only [← hf,ho,hx,hy,hw]
-  · exact h.2.1 p o fun a c b => by simp only [← hf,ho,hx,hy,hw]
-  · exact h.2.2 p o fun b c a => by simp only [← hf,ho,hx,hy,hw]
 
 def blank : Input := fun _ => false
 def unitAt (i : Nat) : Input := setBit i true blank
@@ -63,6 +31,11 @@ theorem triple_count (hs : [i,j,k].Nodup) (a b c : Bool) :
   obtain ⟨ha,hb,hc⟩ := triple_bits hs a b c
   simp only [count_cons,ha,hb,hc,List.countP_nil]
   omega
+
+theorem list_two {α : Type} {L : List α} (hl : L.length = 2) : ∃ a b, L = [a,b] := by
+  match L with
+  | [a,b] => exact ⟨a,b,rfl⟩
+  | [] | [_] | _::_::_::_ => simp at hl
 
 theorem list_three (hl : s.length = 3) : ∃ i j k, s = [i,j,k] := by
   match s with
@@ -90,37 +63,89 @@ theorem atMostOne_iff (s : List Nat) (x : Input) :
   simp only [atMostOne,lowWeight,Bool.true_and,Bool.or_eq_true,decide_eq_true_eq]
   omega
 
-/-- Coordinates a, b = a XOR the second input, c. -/
-def twisted (h : Bool) : Ternary :=
-  fun a b c => if b then !c else (!a && (h || c))
+theorem triple_except (i j k : Nat) (a c : Bool) :
+    Except j (triple i j k a false c) (triple i j k a true c) := by
+  intro w hw
+  by_cases e : w = i
+  · simp [triple,e]
+  simp only [triple,setBit_ne e,setBit_ne hw]
 
-theorem twisted_rigid (h : Bool) : Rigid (twisted h) := by
-  constructor
-  · -- Three columns are h OR c, NOT c and zero.
-    apply three_residuals false false false true true false true true false <;> simp [twisted]
-  constructor
-  · -- The remaining input is b. We get NOT b, b and zero.
-    apply three_residuals false true true false true true false false true <;> simp [twisted]
-  · -- The remaining input is a. We get NOT a, one and zero.
-    apply three_residuals false true true false true true true false false <;> simp [twisted]
+variable {f q : Signal}
 
-variable {f : Signal}
+/-- Pair weights 0, 1, 2 induce three different functions of the last bit. -/
+def ThreeRows (s : List Nat) (f : Signal) : Prop :=
+  ∀ i j k, s.Perm [i,j,k] → ∃ a b c,
+    f (triple i j k false false a) ≠ f (triple i j k false true a) ∧
+    f (triple i j k false false b) ≠ f (triple i j k true true b) ∧
+    f (triple i j k false true c) ≠ f (triple i j k true true c)
 
-theorem Takes.left (ht : Takes g (bit i) (bit j)) : g.Reads (bit i) :=
-  ht.elim (fun h => .inl h.1) (fun h => .inr h.2)
+theorem lowWeight_rows (hs : s.Nodup) (h : Bool) : ThreeRows s (lowWeight s h) := by
+  intro i j k hp
+  rw [lowWeight_perm hp]
+  exact ⟨true,true,false,by simp [lowWeight,triple_count (hp.nodup_iff.mp hs)]⟩
 
-theorem Takes.right (ht : Takes g (bit i) (bit j)) : g.Reads (bit j) :=
-  ht.elim (fun h => .inr h.2) (fun h => .inl h.1)
+theorem ThreeRows.vital (h : ThreeRows s f) (hl : s.length = 3) : Vital s f := by
+  intro j hj
+  have he := List.perm_cons_erase hj
+  have hd : (s.erase j).length = 2 := by rw [List.length_erase_of_mem hj,hl]
+  obtain ⟨i,k,hik⟩ := list_two hd
+  rw [hik] at he
+  obtain ⟨a,_,_,ha,_⟩ := h i j k (he.trans (.swap _ _ _))
+  exact ⟨_,_,triple_except _ _ _ _ _,ha⟩
+
+theorem ThreeRows.collision (h : ThreeRows s f) (hs : s.Nodup) (hp : s.Perm [i,j,k])
+    (hq : Binary (bit i) (bit j) q) :
+    ∃ x y, q x = q y ∧ x k = y k ∧ f x ≠ f y := by
+  obtain ⟨a,b,c,ha,hb,hc⟩ := h _ _ _ hp
+  obtain ⟨p,he⟩ := hq
+  have ht := triple_bits (hp.nodup_iff.mp hs)
+  have eval (u v w) : q (triple i j k u v w) = p u v := by
+    rw [he,bit,bit,(ht _ _ _).1,(ht _ _ _).2.1]
+  rcases two_values (p false false) (p false true) (p true true) with e|e|e
+  · exact ⟨_,_,by rw [eval,eval,e],by rw [(ht _ _ _).2.2,(ht _ _ _).2.2],ha⟩
+  · exact ⟨_,_,by rw [eval,eval,e],by rw [(ht _ _ _).2.2,(ht _ _ _).2.2],hb⟩
+  · exact ⟨_,_,by rw [eval,eval,e],by rw [(ht _ _ _).2.2,(ht _ _ _).2.2],hc⟩
+
+theorem ThreeRows.shape (h : ThreeRows s f) (hs : s.Nodup) (hl : s.length = 3)
+    (hm : Minimum (inputs s) f C) (hn : C.length ≤ 3) :
+    ∃ i j k g a b, s.Perm [i,j,k] ∧ C = [g,a,b] ∧ Takes g (bit i) (bit j) ∧
+      Avoids [a,b] (bit j) ∧ Used [a,b] (bit i) := by
+  have hv := h.vital hl
+  cases C with
+  | nil => exact False.elim (hv.not_free hs (by omega) (by simpa using hm.result))
+  | cons g C =>
+    have hu := fun i hi => hv.used hm (i := i) hi
+    obtain ⟨i,j,d,hp,ht,ha⟩ := hm.orient hs hu (.inl (by omega))
+    have hd := hp.length_eq
+    simp only [List.length_cons] at hd
+    obtain ⟨k,rfl⟩ := List.length_eq_one_iff.mp (show d.length = 1 by omega)
+    have hr : Used C (bit i) := by
+      apply Classical.byContradiction
+      intro hi
+      obtain ⟨x,y,hq,hk,hne⟩ := h.collision hs hp ht.binary
+      apply hne
+      rw [inputs_perm hp] at hm
+      apply hm.only_pair (bit_mem (i := i) (by simp)) (bit_mem (i := j) (by simp))
+        (fun a h r => hi ⟨a,h,r⟩) ha _ hq
+      rintro w (rfl|⟨t,hm,rfl⟩) hw
+      · rfl
+      simp at hm
+      rcases hm with rfl|rfl|rfl
+      · exact False.elim (hw (.inl rfl))
+      · exact False.elim (hw (.inr rfl))
+      exact hk
+    have := hm.extra_reads hs (by simp) hu (L := [bit i]) (by simp)
+      (by simpa using ht.left.repeat hr)
+    simp only [List.length_cons,List.length_nil] at hn this
+    obtain ⟨a,b,rfl⟩ := list_two (show C.length = 2 by omega)
+    exact ⟨i,j,k,g,a,b,hp,rfl,ht,ha,hr⟩
 
 theorem Minimum.single_side (h : Minimum (inputs s) f (g::C))
     (ht : Takes g (bit i) (bit j)) (ha : Avoids C (bit j))
     (hv : ∀ b, ∃ x y, x i = b ∧ y i = b ∧ Except j x y ∧ f x ≠ f y) :
     ∃ p, ∀ x, g.out x = ((x i ^^ x j) ^^ p) := by
-  rcases h.kind List.mem_cons_self ht.left with ⟨p,hp⟩|⟨b,c,hb⟩
-  · refine ⟨p,fun x => ?_⟩
-    rcases ht with ⟨h1,h2⟩|⟨h1,h2⟩
-    · simp only [Gate.out,h1,h2,hp,bit]
-    · simp only [Gate.out,h1,h2,hp,bit,Bool.xor_comm (x j)]
+  rcases h.kind List.mem_cons_self ht.left with hp|⟨b,c,hb⟩
+  · exact ht.parity hp
   obtain ⟨x,y,hx,hy,hxy,hn⟩ := hv b
   apply False.elim
   apply hn
@@ -134,13 +159,6 @@ theorem Minimum.single_side (h : Minimum (inputs s) f (g::C))
   · rintro _ rfl
     exact h.not_unary (h.legal.1.mem ht.right)
 
-theorem triple_except (i j k : Nat) (a c : Bool) :
-    Except j (triple i j k a false c) (triple i j k a true c) := by
-  intro w hw
-  by_cases e : w = i
-  · simp [triple,e]
-  simp only [triple,setBit_ne e,setBit_ne hw]
-
 theorem lowWeight_side (hs : [i,j,k].Nodup) (h b : Bool) :
     ∃ x y, x i = b ∧ y i = b ∧ Except j x y ∧
       lowWeight [i,j,k] h x ≠ lowWeight [i,j,k] h y := by
@@ -149,101 +167,118 @@ theorem lowWeight_side (hs : [i,j,k].Nodup) (h b : Bool) :
   simp only [lowWeight,triple_count hs]
   cases b <;> simp
 
-theorem lowWeight_vital (hs : s.Nodup) (hl : s.length = 3) (h : Bool) :
-    Vital s (lowWeight s h) := by
-  intro j hj
-  have he := List.perm_cons_erase hj
-  have hen := he.length_eq
-  rw [hl] at hen
-  have hex : ∃ i k, s.erase j = [i,k] := by
-    generalize s.erase j = L at *
-    match L with
-    | [i,k] => exact ⟨i,k,rfl⟩
-    | [] | [_] | _::_::_::_ => simp at hen
-  obtain ⟨i,k,hik⟩ := hex
-  rw [hik] at he
-  have hp := he.trans (.swap _ _ _)
-  rw [lowWeight_perm hp]
-  obtain ⟨x,y,_,_,hm⟩ := lowWeight_side (hp.nodup_iff.mp hs) h false
-  exact ⟨x,y,hm⟩
+abbrev early (i j k : Nat) (q : Signal) := put (inputs [i,j,k]) q
 
-def parity2 (i j : Nat) : Signal := fun x => x i ^^ x j
+theorem early_options {w : Signal} (h : early i j k q w) :
+    w = zero ∨ w = bit i ∨ w = bit j ∨ w = bit k ∨ w = q := by
+  rcases h with (rfl|⟨a,ha,rfl⟩)|rfl
+  · exact .inl rfl
+  · simp only [List.mem_cons,List.not_mem_nil,or_false] at ha
+    rcases ha with rfl|rfl|rfl <;> simp
+  · exact .inr (.inr (.inr (.inr rfl)))
 
-theorem pair_to_coordinate (h : Minimum (inputs [i,j,k]) f (g::C))
-    (ha : Avoids C (bit j)) (he : ∃ p, ∀ x, g.out x = ((x i ^^ x j) ^^ p)) :
-    Cost (scope [bit i,parity2 i j,bit k]) f C.length := by
-  obtain ⟨p,hp⟩ := he
-  have hc : Computes (put (inputs [i,k]) g.out) C f := by
-    refine ⟨h.rest.legal.replace ?_,?_⟩
-    · rintro a hu w hr (hw|rfl)
-      · left
-        rcases hw with rfl|⟨b,hb,rfl⟩
-        · exact .inl rfl
-        apply bit_mem
-        have hn : b ≠ j := fun e => ha a hu (e ▸ hr)
-        simpa [hn] using hb
-      · exact .inr rfl
-    · obtain ⟨w,(hw|e)|hw,hq⟩ := h.rest.result
-      · exact False.elim (h.not_unary hw hq)
-      · exact ⟨w,.inl (.inr e),hq⟩
-      · exact ⟨w,.inr hw,hq⟩
-  apply hc.change
-  rintro w ((rfl|⟨b,hb,rfl⟩)|rfl)
-  · exact Free.of_mem (u := zero) (.inl rfl)
-  · apply Free.of_mem (u := bit b)
-    simp at hb
-    rcases hb with rfl|rfl <;> simp [scope]
-  · exact ⟨parity2 i j,.inr (by simp),fun a => a ^^ p,hp⟩
+variable {a b : Gate} {h : Bool}
 
-theorem twisted_lower (hs : [i,j,k].Nodup) (h : Bool) :
-    ¬ Cost (scope [bit i,parity2 i j,bit k]) (lowWeight [i,j,k] h) 2 := by
-  apply (twisted_rigid h).lower (fun a b c => triple i j k a (a ^^ b) c)
-  · exact fun _ _ _ => (triple_bits hs _ _ _).1
-  · intro a b c
-    rw [parity2,(triple_bits hs _ _ _).1,(triple_bits hs _ _ _).2.1]
-    exact xor_cancel_left _ _
-  · exact fun _ _ _ => (triple_bits hs _ _ _).2.2
-  · intro a b c
-    rw [lowWeight,triple_count hs]
-    cases b
-    · have h1 : a.toNat + a.toNat + c.toNat = 1 ↔ a = false ∧ c = true := by
-        rw [← Bool.toNat_eq_zero,← Bool.toNat_eq_one]
-        omega
-      apply Bool.eq_iff_iff.mpr
-      simp [twisted,h1]
-      constructor
-      · rintro (⟨ha,hc⟩|⟨hh,ha,_⟩)
-        · exact ⟨ha,.inr hc⟩
-        · exact ⟨ha,.inl hh⟩
-      · rintro ⟨ha,hh⟩
-        by_cases hc : c = true
-        · exact .inl ⟨ha,hc⟩
-        · exact .inr ⟨hh.resolve_right hc,ha,Bool.eq_false_iff.mpr hc⟩
-    · simp only [Bool.xor_true,bit_complement_sum,twisted,↓reduceIte]
-      simp
+private theorem lowWeight_face (hs : [i,j,k].Nodup) (h z : Bool) :
+    ¬ Free (inputs [j,k]) (lowWeight [i,j,k] h ∘ setBit i z) := by
+  have keep (x : Input) (hx : x i = z) : setBit i z x = x := by
+    funext l
+    by_cases e : l = i
+    · simp [e,hx]
+    exact setBit_ne e _ _
+  have vital : Vital [j,k] (lowWeight [i,j,k] h ∘ setBit i z) := by
+    have aux (u v : Nat) (hp : [i,j,k].Perm [i,u,v]) :
+        ∃ x y, Except u x y ∧
+          (lowWeight [i,j,k] h ∘ setBit i z) x ≠ (lowWeight [i,j,k] h ∘ setBit i z) y := by
+      obtain ⟨x,y,hx,hy,he,hn⟩ := lowWeight_side (hp.nodup_iff.mp hs) h z
+      exact ⟨x,y,he,by simpa only [Function.comp_apply,keep x hx,keep y hy,lowWeight_perm hp] using hn⟩
+    intro u hu
+    simp at hu
+    rcases hu with rfl|rfl
+    · exact aux _ _ (.refl _)
+    · exact aux _ _ ((List.Perm.swap _ _ _).cons i)
+  exact vital.not_free (List.nodup_cons.mp hs).2 (by simp)
+
+private theorem second_parity (hs : [i,j,k].Nodup)
+    (hm : Minimum (inputs [i,j,k]) (lowWeight [i,j,k] h) [g,a,b])
+    (ht : Takes g (bit i) (bit j)) {t : Gate} (ht' : t ∈ [a,b]) (hr : t.Reads (bit i)) :
+    t.Parity := by
+  have hn : t ≠ g := fun e => (List.nodup_cons.mp hm.nodup).1 (e ▸ ht')
+  apply hm.parity_of_two (by simp) (List.mem_cons_of_mem _ ht') List.mem_cons_self hn hr ht.left
+  · intro z
+    obtain ⟨D,hD,hl⟩ := hm.toComputes.restrict (sim_single (.refl [i,j,k]) z)
+    have hd : D ≠ [] := by
+      rintro rfl
+      exact lowWeight_face hs h z (by simpa using hD.result)
+    have := List.length_pos_iff.mpr hd
+    simp only [List.length_cons,List.length_nil] at hl
+    omega
+  · exact fun z hx => lowWeight_face hs h z (hx.free (u := zero) (.inl rfl))
+
+private theorem three_impossible (hs : [i,j,k].Nodup)
+    (hm : Minimum (inputs [i,j,k]) (lowWeight [i,j,k] h) [g,a,b])
+    (ht : Takes g (bit i) (bit j)) (ha : Avoids [a,b] (bit j)) (hr : Used [a,b] (bit i)) :
+    False := by
+  obtain ⟨p,hp⟩ := hm.single_side ht ha (lowWeight_side hs h)
+  obtain ⟨v,hv,hb,hf⟩ := hm.rest.last_side
+  have bits := triple_bits hs
+  by_cases hx : v = bit i
+  · -- The final XOR distinguishes 100 and 010, but their weights agree.
+    subst v
+    let x := triple i j k true false false
+    let y := triple i j k false true false
+    have same (u) (hu : a.Reads u) : u x = u y := by
+      rcases early_options (hm.rest.legal.1.mem hu) with rfl|rfl|rfl|rfl|rfl
+      · rfl
+      · exact False.elim (hm.rest.independent hf hu)
+      · exact False.elim (ha _ (by simp) hu)
+      · exact (bits _ _ _).2.2.trans (bits _ _ _).2.2.symm
+      · simp [hp,x,y,(bits _ _ _).1,(bits _ _ _).2.1]
+    have he : a.out x = a.out y := op_congr a.op (same _ (.inl rfl)) (same _ (.inr rfl))
+    obtain ⟨r,hb'⟩ := hb.parity (second_parity hs hm ht (by simp) hb.right)
+    obtain ⟨o,ho⟩ := hm.rest.rest.final.reverse
+      (fun hc => hm.not_free (hc.free (u := zero) (.inl rfl)))
+    have eq : b.out x = b.out y := by simp [ho,x,y,lowWeight,triple_count hs]
+    rw [hb',hb',he] at eq
+    simp [bit,x,y,(bits _ _ _).1] at eq
+  have hi : a.Reads (bit i) := by
+    obtain ⟨t,ht',ht''⟩ := hr
+    simp at ht'
+    rcases ht' with rfl|rfl
+    · exact ht''
+    have e := (hb.cases ht'').resolve_right (Ne.symm hx)
+    exact False.elim (hm.rest.fresh (Free.of_mem (.inl (e ▸ bit_mem (by simp)))))
+  obtain ⟨u,hu,hu',hne⟩ := hm.rest.other_side hi
+  obtain ⟨r,he⟩ := hu'.parity (second_parity hs hm ht (by simp) hi)
+  rcases early_options hu with rfl|rfl|rfl|rfl|rfl
+  · exact hm.rest.not_fixed_arg hu'.right ⟨false,fun _ => rfl⟩
+  · contradiction
+  · exact ha _ (by simp) hu'.right
+  · -- Both remaining signals are unchanged by complementing all three bits.
+    let x := triple i j k false false true
+    let y := triple i j k true true false
+    have e : v x = v y := by
+      rcases early_options hv with rfl|rfl|rfl|rfl|rfl
+      · rfl
+      · contradiction
+      · exact False.elim (ha _ (by simp) hb.right)
+      · exact False.elim (hm.rest.independent hf hu'.right)
+      · simp [hp,x,y,(bits _ _ _).1,(bits _ _ _).2.1]
+    have eq := hf.agree (by simp [he,bit,x,y,(bits _ _ _).1,(bits _ _ _).2.2]) e
+    simp [lowWeight,x,y,triple_count hs] at eq
+  · -- Adding the repeated input back to the first parity just recovers j.
+    apply hm.rest.fresh
+    exact ⟨bit j,.inl (bit_mem (by simp)),fun t => (t ^^ p) ^^ r,fun x => by
+      rw [he,hp,bit,bit,← Bool.xor_assoc _ _ p,xor_cancel_left]⟩
 
 /-- Exactly one and at most one both need four gates on three inputs. -/
-theorem four_gates {h : Bool} (hs : s.Nodup) (hl : s.length = 3)
+theorem four_gates (hs : s.Nodup) (hl : s.length = 3)
     (hc : Computes (inputs s) C (lowWeight s h)) : 4 ≤ C.length := by
-  have hv := lowWeight_vital hs hl h
   obtain ⟨D,hm,hn⟩ := hc.cost.minimum
   by_cases hh : D.length ≤ 3
-  · cases D with
-    | nil => exact False.elim (hv.not_free hs (by omega) (by simpa using hm.result))
-    | cons g D =>
-      have hL := live_bits hm hs (fun _ hi => hv.used hm hi)
-      obtain ⟨i,j,d,hp,ht,ha⟩ := hL.orient (by omega)
-      have hd : d.length = 1 := by
-        have := hp.length_eq
-        simp only [List.length_cons] at this
-        omega
-      obtain ⟨k,rfl⟩ := List.length_eq_one_iff.mp hd
-      have hs' := hp.nodup_iff.mp hs
-      rw [inputs_perm hp,lowWeight_perm hp] at hm
-      have he := hm.single_side ht ha (lowWeight_side hs' h)
-      have hk := pair_to_coordinate hm ha he
-      simp only [List.length_cons] at hh
-      exact False.elim (twisted_lower hs' h (hk.weaken (by omega)))
+  · obtain ⟨i,j,k,g,a,b,hp,rfl,ht,ha,hr⟩ := (lowWeight_rows hs h).shape hs hl hm hh
+    rw [inputs_perm hp,lowWeight_perm hp] at hm
+    exact False.elim (three_impossible (hp.nodup_iff.mp hs) hm ht ha hr)
   omega
 
 end Mod4B2

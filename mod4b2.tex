@@ -1,6 +1,6 @@
 % Build with tectonic mod4b2.tex
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=28mm,top=25mm,bottom=26mm,headheight=15pt,headsep=6mm,footskip=12mm]{geometry}
+\usepackage[margin=28mm,top=25mm,bottom=26mm,headheight=22pt,headsep=6mm,footskip=12mm]{geometry}
 \usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,fancyhdr,tikz}
 \usetikzlibrary{arrows.meta}
 \definecolor{ink}{HTML}{18334A}
@@ -45,10 +45,10 @@
 The exact circuit size of modulo-four predicates\par}
 \vspace{4pt}
 \noindent{\sffamily\color{ink}Arist Kojevnikov}\hfill
-{\small\color{muted}21 December 2026\quad$\cdot$\quad Version 1.0.0}\par
+{\small\color{muted}23 December 2026\quad$\cdot$\quad Version 0.1.0}\par
 \medskip
 \noindent\textbf{Abstract.}
-We determine the minimum number of binary Boolean gates needed to test any residue of the Hamming weight modulo four. A two-bit counter matches a lower bound obtained by gate elimination. The critical four-input case follows by differentiating a circuit along a single path. The construction and the lower bound are formalized in Lean~4.
+We determine the minimum number of binary Boolean gates needed to test any residue of the Hamming weight modulo four. A two-bit counter matches a lower bound obtained by gate elimination. For four inputs, differentiating along a single path reduces the hard case to a question about three-bit majority. The construction and the lower bound are formalized in Lean~4.
 
 \medskip
 \noindent
@@ -81,48 +81,48 @@ $0,1$ & 0 & 0 & 0 & 0 & 5 & 9 & 9 & 9 & 9\\
 \end{theorem}
 
 \noindent
-For the divisibility predicate $\MOD_4=F_{n,0}$ this gives
+For divisibility by four this gives
 \[
         C(n,0)=\left\lfloor 5n/2\right\rfloor-3-\iv{4\mid n}\qquad (n\ge5).
 \]
-The case $n=4$ is exceptional because divisibility by four then means all bits agree.
+At $n=4$ the test simply asks whether all bits agree.
 
 \sect{Why the residue matters}
-Stockmeyer~\cite{Stockmeyer} determined the leading term $5n/2$ for $\MOD_4$. The circuit collection~\cite{Collection} gives the upper bound in~\eqref{eq:size} for $r=0$. We give a construction for all four residues and prove a matching lower bound by gate elimination. The proof uses the method of Stockmeyer and the analysis of chains of \XOR{} gates by Kojevnikov, Kulikov and Yaroslavtsev~\cite[Section~4]{KKY}.
+Stockmeyer~\cite{Stockmeyer} determined the leading term $5n/2$ for $\MOD_4$. The circuit collection~\cite{Collection} gives the upper bound in~\eqref{eq:size} for $r=0$. We treat all residues together. The key is that two opposite bits add exactly one to the weight. Removing them takes $(n,r)$ to $(n-2,r-1)$, preserving $n-2r$. In the construction, adding a pair switches the encoding of the high bit.
 
-The key restriction sets two inputs to opposite bits. This adds one to the weight of the remaining inputs, taking $(n,r)$ to $(n-2,r-1)$ and preserving $n-2r$. On the construction side, a change of encoding after each pair of inputs accounts for the same congruence.
+For the lower bound we use Stockmeyer's method and the analysis of \XOR{} chains by Kojevnikov, Kulikov and Yaroslavtsev~\cite[proof of Theorem~4.1]{KKY}. We adapt counting and restriction arguments for $\MOD_3$ from Kojevnikov, Chukhin, Kulikov and Golovnev~\cite{KCKG}.
 
-\noindent
 The \href{https://github.com/aristk/mod4b2}{Lean formalization} includes an executable optimal circuit for every $n,r$. Theorems \texttt{Mod4B2.exact\_size} and \texttt{Mod4B2.optimal} cover the small cases as well. The proof uses no circuit enumeration.
 
 \newpage
 \sect{Two more inputs for five gates}\label{sec:upper}
-Write the weight of the processed inputs as $p+2h$ modulo four, with $p,h\in\{0,1\}$. For a fixed bit $e$ we keep two signals
+Write the weight of the processed inputs as $p+2h$ modulo four. We keep the parity $p$ and one of two encodings of the high bit,
 \[
-        p,\qquad L_e=h\xor ep .
+      L_0=h,\qquad L_1=h\xor p .
 \]
-The bit $e$ is chosen when designing the circuit. It costs no gates. Products of bits denote conjunctions.
+Write $L_e$ for the chosen encoding. The index $e$ is fixed when designing the circuit. Products of bits denote conjunctions.
 
 \step{Initialization}
-For two inputs $x,y$ take $p=x\xor y$ and choose either $L_0=xy$ or $L_1=x\lor y$. Either choice costs two gates in total. For three inputs $x,y,z$ take
+For two inputs $x,y$ compute $p=x\xor y$ and either $L_0=xy$ or $L_1=x\lor y$. Either choice costs two gates. For three inputs $x,y,z$ take
 \[
         p=(x\xor y)\xor z,\qquad L_1=(x\xor y)\lor(x\xor z).
 \]
-The second signal detects weights one and two. Sharing $x\xor y$ gives four gates.
+Here $L_1$ detects weights one and two, when the bits are not all equal. Sharing $x\xor y$ gives four gates.
 
 \step{Update}
-For the next pair $x,y$ compute $a=x\xor y$, $u=x\xor p$ and $p'=p\xor a$. The carry is $c=px\xor py\xor xy=x\xor au$. Thus $h'=h\xor c$, and
+For the next pair $x,y$ spend three gates on
 \[
-       c\xor p=\bar a\,u,\qquad c\xor p'=a\lor u .
+        a=x\xor y,\qquad u=x\xor p,\qquad p'=p\xor a .
 \]
 Switch encodings after each pair. The two possible updates are
 \begin{equation}\label{eq:update}
-\begin{array}{c@{\qquad}l@{\qquad}l}
-  e=1 & L'_0=L_1\xor(\bar a\,u) & (e'=0),\\[2pt]
-  e=0 & L'_1=L_0\xor(a\lor u) & (e'=1).
-\end{array}
+       L'_0=L_1\xor(\bar a\,u)
+       \qquad\text{or}\qquad
+       L'_1=L_0\xor(a\lor u).
 \end{equation}
-Each line of~\eqref{eq:update} uses two more gates after the three for $a,u,p'$. Starting with two or three inputs gives the following costs for a prefix.
+If $x=y$, the pair adds $2x$, so $h'=h\xor x$ and $p'=p$. Both updates then add $u$ by \XOR{}. If $x\ne y$, the pair adds one, so $h'=h\xor p$ and $p'=\bar p$. Thus $L'_0=L_1$ and $L'_1=\overline{L_0}$, as claimed.
+
+Either update in~\eqref{eq:update} costs two more gates. This gives the following prefix costs.
 \begin{center}
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -135,130 +135,74 @@ $2j+1$ \quad $(j\ge1)$ & $e=j\bmod 2$ & $4+5(j-1)=5j-1$\\
 \end{center}
 
 \step{Final input}
-Leave the last bit $z$ aside and write $r=b+2d$, with $b,d$ bits. After adding $z$, the low bit must satisfy $p\xor z=b$. Under this condition the carry $pz$ equals $(1\xor b)p$, so the output is
-\begin{equation}\label{eq:final}
+Leave the last bit $z$ aside and write $r=b+2d$, with $b,d$ bits. We need $p\xor z=b$. Under this condition the carry $pz$ equals $(1\xor b)p$, so the test is
+\[
        \iv{p\xor z=b}\ \land\ \iv{L_{1\xor b}=d}.
-\end{equation}
-The first test in~\eqref{eq:final} uses one gate and the second is a literal. Together with the final conjunction this costs two gates if the encoding matches. Otherwise one extra \XOR{} with $p$ changes the encoding.
+\]
+It costs two gates, one for parity and one for the conjunction, plus one \XOR{} with $p$ if the encoding needs to change.
 
-For $n=2k+1\ge3$, choose the initial encoding to finish with $e=1\xor b$. The cost is $5k-3+2=5k-1$. For $n=2k\ge4$, the prefix has length $2(k-1)+1$ and finishes with $e=(k-1)\bmod 2$. The total is
+For $n=2k+1\ge3$ we can choose the desired encoding, paying $5k-3+2=5k-1$. For $n=2k\ge4$ the prefix ends with $e=(k-1)\bmod 2$. The total is
 \[
       5k-6+2+\iv{k\not\equiv b\pmod 2}
       =5k-3-\iv{n\equiv 2r\pmod 4}.
 \]
-For $F_{4,0}$, compare adjacent bits in the input order and conjoin the three answers, using five gates. The functions $F_{3,0}$ and $F_{3,3}$ are conjunctions of three literals. For $n\le2$ the table follows directly from the model.
+For $F_{4,0}$ compare adjacent bits and conjoin the three answers, using five gates. The functions $F_{3,0}$ and $F_{3,3}$ are conjunctions of three literals. For $n\le2$ the table follows directly from the model.
 
 \newpage
 \sect{Eliminating three or five gates}\label{sec:step}
-Call a gate that takes a signal $v$ as an input a \emph{reader} of $v$. We always start with a minimum circuit. Every gate contributes to the output, has two distinct predecessors and depends on both arguments. No two signals agree up to complementation, since the earlier one could replace the later one. We call a possible complementation of a signal its \emph{phase}. A value at one input is \emph{blocking} if it makes the output constant. A gate with no blocking value on its first input has form $f(x)\xor y$. As $f$ is nonconstant, this is \XOR{} up to phase. Otherwise the gate is an \AND{} of literals up to phase and has a blocking value at each input.
+A \emph{reader} of a signal is a gate using it. In a minimum circuit every gate contributes to the output, depends on both operands and computes a new signal up to negation. A single exceptional truth-table entry gives an \AND{} up to negations. Each operand then has a \emph{blocking} value that forces the output. Otherwise the ones lie on a diagonal, giving an \XOR{}.
 
-\step{Fixing an input}
-Fixing an input with $d$ readers removes at least $d$ gates. Each reader becomes a unary function of its other argument and can be bypassed, even when one reader feeds another. If $d=2$ and the chosen value blocks one reader, a nonconstant restriction loses at least three gates. Indeed a constant gate has a successor unless it is the output. If its only successor is the other reader, that reader is constant as well and has a further successor.
+\step{Two counting rules}
+If two inputs feed only a single common gate, fixing them gives at most two functions of the remaining inputs. For $n\ge4$ the three restrictions $F_{n-2,r-i}$, $i=0,1,2$, are distinct. Their supports are disjoint and at most one is empty, since weights $0,1,2$ remain possible. Thus at every gate on two primary inputs at least one is read again.
 
-\step{Finding a repeated input}
-If two inputs feed just one gate each and it is the same gate, fixing the pair produces at most two different functions of the remaining inputs. The circuit sees the pair through one bit. For $n\ge4$, fixing any two inputs of $F_{n,r}$ gives the three functions
-\[
-           F_{n-2,r},\qquad F_{n-2,r-1},\qquad F_{n-2,r-2}.
-\]
-Their supports are disjoint and at most one is empty, since the remaining weight can be $0,1,2$. Thus at any gate fed by two primary inputs at least one of the inputs is read at least twice.
+When fixing signals, mark their direct readers~\cite[Chapter~3, \S3]{KCKG}. Each marked gate becomes at most unary and can be bypassed. Suppose two gates are marked and one now outputs a constant. If the target stays nonconstant, this gate has a reader. If that reader is the other marked gate, both its operands are now constant, so it too has a reader. Either way we save a third gate.
 
 \begin{lemma}\label{lem:step}
-For $n\ge5$ at least one of the following inequalities holds.
-\begin{align}
- C(n,r)&\ge 3+\min\{C(n-1,r),C(n-1,r-1)\},\label{eq:one}\\
- C(n,r)&\ge 5+C(n-2,r-1).\label{eq:two}
-\end{align}
+For $n\ge5$ we have
+\[
+ C(n,r)\ge\min\{3+C(n-1,r),\ 3+C(n-1,r-1),\ 5+C(n-2,r-1)\}.
+\]
 \end{lemma}
 \begin{proof}
-A primary input with three or more readers gives~\eqref{eq:one}. So does an input with two readers, one of type \AND{}, by taking its blocking value. Both one-bit restrictions are nonconstant. We may therefore assume that in every minimum circuit each primary input is read at most twice and every twice-read input feeds only \XOR{} gates.
+Fixing an input with three or more readers, or blocking one of two readers, saves three gates since the output remains nonconstant. So assume that in every minimum circuit each input has at most two readers and any repeated input feeds only \XOR{} gates.
 
-Choose a first gate on inputs $x,y$. One input is repeated, so the gate is $Q=x\xor y$ up to phase. Enforcing $Q=1$ allows either opposite pair for every assignment $z$ to the remaining variables, since
-\begin{equation}\label{eq:opposite}
-       F_{n,r}(0,1,z)=F_{n,r}(1,0,z)=F_{n-2,r-1}(z)=:g(z).
-\end{equation}
-
-\step{Delaying the next use of the pair}
-Among minimum circuits beginning with $Q$, choose a topological ordering that minimizes the following sum. For each later gate that reads $x$ or $y$, count the gates after it and add these counts. Name the first such later gate $T$, interchanging $x,y$ if necessary so that
+\step{Delaying the next read}
+Write the first gate as $Q=x\xor y$, absorbing negations into the wires. For each later gate reading $x$ or $y$, count the gates following it. Minimize the sum of these counts over all minimum circuits starting with $Q$ and all their topological orders. Write the first such read as $T=x\xor w$, swapping $x,y$ if needed. Minimality gives $w\notin\{x,y,Q\}$. Before $T$ the pair is used only through $Q$. Swapping opposite bits preserves $w$, flips $T$ and preserves the answer
 \[
-                   T=x\xor w .
+          F_{n,r}(0,1,z)=F_{n,r}(1,0,z)=F_{n-2,r-1}(z)=:g(z).
 \]
-Here and below we absorb phases into the uses of a signal. We have $w\notin\{x,y,Q\}$ since each of these choices would make $T$ redundant. Before $T$ the pair is used only through $Q$. In particular, once $Q=1$, the signal $w$ depends only on $z$. Switching the opposite pair flips $T$ but preserves~\eqref{eq:opposite}, so $T$ is not the output.
+Thus neither $Q$ nor $T$ is the output, since $g$ is nonconstant.
 
-\newpage
-\step{A single reader of $T$ must be of type \AND}
-Suppose the only reader of $T$ is $U=T\xor v$. If $v=w$, then $U=x$ up to phase, contradicting minimality. Similarly, $v=x$ gives $U=w$ up to phase. If $v=y$, a single gate computing $Q\xor w$ replaces both $T$ and $U$. In all other cases, replace $T$ and $U$ by two consecutive gates at the position of $U$,
-\[
-               T'=w\xor v,\qquad U'=x\xor T'.
-\]
-No intervening gate reads $T$, so $v$ is available when $T'$ is computed. If there are $m$ intervening gates, the use of $x$ moves $m+1$ places later. The intervening gates move one place earlier, increasing the sum by at most $m$. No new use of $x$ or $y$ occurs in $T'$. This contradicts the choice of ordering.
+A sole reader of $T$ must be an \AND{}. Indeed, suppose it is $U=T\xor v$. If $v=x$ we have a third read. If $v=y$ we can replace both gates by $Q\xor w$, and if $v=w$ then $U=x$. Otherwise replace $T,U$ at $U$'s position by $w\xor v$ followed by $x\xor(w\xor v)$. The $m$ intervening gates do not use $T$ and move one place earlier. The read of $x$ moves $m+1$ places later, decreasing the sum.
 
-\step{Removing two gates}
-If $T$ has just one reader, take $\tau$ to be the blocking value at that reader. Otherwise take any bit $\tau$. Write $w(z)$ for the value of $w$ after setting $Q=1$. Choose
-\[
-                    x=w(z)\xor\tau,\qquad y=1\xor x .
-\]
-Replace $Q$ by $1$ and $T$ by $\tau$. These are the only two uses of $x$. A possible second use of $y$ occurs after $T$ and can be supplied by $w$ up to phase, without a cycle. By~\eqref{eq:opposite} the resulting circuit computes $g$. The substitution saves two gates.
+\step{Fixing the pair}
+If $T$ has a sole reader, choose $\tau$ to block it. Otherwise take any $\tau$. With $Q=1$, $w$ depends only on $z$. Set $x=w\xor\tau$, $y=\bar x$. Replace $Q,T$ by $1,\tau$. Any further read of $y$ comes after $T$, so $w$ is already available to supply it up to negation. This saves two gates and computes $g$.
 
-\step{Counting distinct readers}
-Both $Q$ and $T$ have readers in the original circuit. Indeed, $T$ changes on switching the pair and $Q$ is constant under the substitution, whereas $g$ is nonconstant because $n-2\ge3$. Since $w\ne Q$, $T$ does not itself read $Q$. Every original reader of $Q$ or $T$ therefore survives the substitution and can now be bypassed. If there are at least three distinct readers we are done. If there are exactly two, one of them is constant and lies downstream of $T$. Indeed, either $T$ has a unique reader blocked by $\tau$, or both gates read $T$ and at least one also reads $Q$. This constant gate has a successor since $g$ is nonconstant. If its only successor is the other reader, the latter now has two constant arguments and itself has a successor. In either case we save a third gate.
+Mark all readers of $Q,T$. Since $w\ne Q$, neither $Q$ nor $T$ is marked. Three marks suffice. With two, either the sole reader of $T$ is blocked or both read $T$ and one also reads $Q$. In either case a marked gate is constant and we save a third gate.
 
-\step{Why a single common reader is impossible}
-Suppose $Q$ and $T$ have only one reader between them. By the argument above this reader is $B=(Q\xor\alpha)(T\xor\beta)$ up to phase. Here $w$ is independent of the pair even before fixing $Q$, since $Q$ feeds only $B$. Fix $z$ with $g(z)=1$. Then $|z|\equiv r-1\pmod4$, so the target as a function of $(x,y)$ is exactly $x\xor y$.
-
-\begin{center}
-\begin{tikzpicture}[x=1cm,y=1cm,baseline={(0,0)},>=Stealth,
-gate/.style={draw=ink,thick,circle,inner sep=2pt,minimum size=18pt},
-line/.style={draw=ink,semithick,->},every node/.style={color=ink}]
-\node (y) at (0,.8) {$y$};
-\node (x) at (0,0) {$x$};
-\node (w) at (0,-.8) {$w(z)$};
-\node[gate] (q) at (2,.8) {$\oplus$};
-\node[gate] (t) at (2,-.8) {$\oplus$};
-\node[gate] (b) at (5,0) {$\land$};
-\draw[line] (y) -- (q);
-\draw[line] (w) -- (t);
-\draw[draw=ink,semithick] (x) -- (1,0);
-\fill[ink] (1,0) circle (1.5pt);
-\draw[line] (1,0) -- (q.south west);
-\draw[line] (1,0) -- (t.north west);
-\draw[line] (q) -- node[above,font=\small] {$Q\xor\alpha$} (4,.8) -- (b.north west);
-\draw[line] (t) -- node[below,font=\small] {$T\xor\beta$} (4,-.8) -- (b.south west);
-\draw[line] (b) -- (6,0) node[right] {$B$};
-\end{tikzpicture}
-\end{center}
-For $y_*=1\xor w(z)\xor\alpha\xor\beta$ the two literals at $B$ are complementary, so $B$ stays zero when $x$ flips. Every path from $x$ passes through $B$, and the extra use of $y$ cannot convey $x$. This contradicts the target $x\xor y_*$. The total saving is at least five, proving~\eqref{eq:two}.
+A sole common reader would be an \AND{}. Then $w$ is independent of $x,y$ even before substitution. Fix $z$ with $g(z)=1$. The target on $x,y$ is $x\xor y$. But $(Q,T)=(x\xor y,x\xor w)$ runs through all four pairs, so the \AND{} singles out just one. For one value of $y$ it hides all changes of $x$, whose only paths pass through this gate. This is impossible.
 \end{proof}
 
 \newpage
 \sect{A path for Boolean differentiation}\label{sec:four}
-Let $E_j$ test whether exactly one of $j$ bits is one. To prove $C(4,1)\ge7$ we will turn a small circuit for $E_4$ into a circuit for the complement of three-bit majority. We first find an input whose influence travels along a single path.
+Let $E_j$ test for exactly one set bit among $j$ inputs. We will reduce $E_4$ to the complement of three-bit majority, $D(z)=\iv{|z|\le1}$.
 
-\begin{lemma}\label{lem:path}
-If a minimum circuit for $E_4$ has at most six gates, some input has a unique path to the output.
+\begin{lemma}\label{lem:four}
+The function $E_4=F_{4,1}$ needs at least seven gates.
 \end{lemma}
 \begin{proof}
-Process the gates in topological order. Keep the signals still needed by later gates or by the output, calling them \emph{live}. There are four initially and one at the end. A gate replaces two live operands by one result, retaining $d$ of the operands for further use. Thus it changes the number of live signals by $d-1$. For a circuit of size $S$,
-\[
-                 \sum_{\text{gates}} d=S+1-4\le3.
-\]
-Place a distinct label on each primary input. A label records that all paths from that input so far form one chain ending at the labeled live signal. When a labeled operand is retained, discard the label. When it is used for the last time, transfer its label to the new gate.
-
-\step{Two labels cannot be transferred to the same gate}
-Suppose labels for inputs $a,b$ meet at a gate with operation $o$. All other live signals after this gate are independent of $a,b$. Fixing the other primary inputs therefore makes the target a function of the form
-\[
-                        t\bigl(o(p(a),q(b))\bigr)
-\]
-for unary maps $p,q,t$. Setting the other inputs to zero gives $a\xor b$. Setting just one of them to one gives $\overline{a\lor b}$. Both functions depend on both arguments, so in each restriction the three unary maps are bijections. For the first function, flipping both arguments preserves the value. The same must then hold for $o$ and for the second function, which distinguishes $00$ from $11$. This is impossible.
-
-At most three labels are discarded. A surviving label at the output gives the required path.
-\end{proof}
-
-\step{The derivative along the path}
-Let $c$ be the surviving input, and let $z$ denote the other three. For any signal $v$ write $v_b(z)=v(b,z)$, placing $c$ first, and define $\partial v=v_0\xor v_1$. Every side input $t$ is independent of $c$, since a path from $c$ to $t$ would give another path to the output. At each gate,
-\begin{equation}\label{eq:chain}
-   \partial o(v,t)=\partial v\cdot\bigl(o(0,t)\xor o(1,t)\bigr).
+Suppose a minimum circuit has $S\le6$ gates. In any minimum circuit with $S\ge1$ gates and $n$ essential inputs, the $2S$ gate inputs include one read of each primary and each nonoutput gate. The number of extra reads is
+\begin{equation}\label{eq:extra}
+                  2S-n-(S-1)=S+1-n .
 \end{equation}
-Indeed, for fixed $t$ the map $u\mapsto o(u,t)$ is affine in $u$ with the displayed coefficient. The path therefore accumulates a product of factors. Writing $\delta_j=o_j(0,s_j)\xor o_j(1,s_j)$ at gate $j$ gives the following rule.
+
+\step{Finding a path}
+From each input follow the unique reader until the path branches or reaches the output. At most three signals have multiple readers by~\eqref{eq:extra}. If all four paths branch, two have the same first branching signal.
+
+Let $o$ be the gate where the paths from these two inputs $a,b$ first meet. Neither path has branched yet. Fixing the other bits therefore leaves a function $t(o(p(a),q(b)))$ with $p,q,t$ unary. We get $a\xor b$ when the other bits are zero and $\overline{a\lor b}$ when exactly one is set. Both depend on both arguments, so all three maps are bijections in each case. Negations cannot turn an \XOR{} into an \AND{}. Thus some input $c$ has a unique path to the output.
+
+\step{Differentiating along the path}
+Write $z$ for the other three bits. Each side input $s_j$ is independent of $c$, since otherwise a second path would exist. With the path input first, gate $o_j$ transmits a change precisely when $\delta_j=o_j(0,s_j)\xor o_j(1,s_j)$ equals one. This factor is one for an \XOR{} and the enabling literal of $s_j$ for an \AND{}. We use the path argument of~\cite[Chapter~13, \S2]{KCKG}, allowing the side inputs to share gates.
 \begin{center}
 \begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,
 gate/.style={draw=ink,thick,circle,inner sep=2pt,minimum size=21pt},
@@ -278,123 +222,90 @@ line/.style={draw=ink,semithick,->},every node/.style={color=ink}]
   \draw[line] (\g.north) ++(0,.5) node[above] {$s_{\i}$} -- (\g.north);}
 \end{tikzpicture}
 \end{center}
-The expressions below the wires give their derivatives. The derivative starts at one. At the output it equals
+The labels below the wires give their Boolean derivatives with respect to $c$. Hence
 \[
-        D(z)=E_3(z)\xor\iv{|z|=0}=\iv{|z|\le1}.
+       \prod_j\delta_j=E_4(0,z)\xor E_4(1,z)=E_3(z)\xor\iv{|z|=0}=D(z).
 \]
+If the path has $k$ \XOR{} gates and $\ell$ \AND{} gates, then $\ell\ge1$ since $D$ is nonconstant. Replace the path by $\ell-1$ conjunctions of the enabling literals. Keeping all gates off the path gives $D$ in $S-k-1$ gates, with every side signal still available.
+
+\step{What the XOR gates must do}
+At the origin and the three unit vectors $D=1$, so every \AND{} passes the path value up to a fixed negation. With $c=0$ the output $E_3$ on these points is therefore the \XOR{} of the $k$ side signals at \XOR{} gates, up to negation. Thus $k\ge1$, and for $k=1$ the sole such signal $t$ satisfies
+\begin{equation}\label{eq:sens}
+             t(0)\ne t(e_i)\qquad (i=1,2,3).
+\end{equation}
+We now use the two bounds proved in Section~\ref{sec:three}. If $k\ge2$, Lemma~\ref{lem:three} gives $S\ge4+k+1\ge7$. If $k=1$, Lemma~\ref{lem:joint} gives $S\ge5+1+1=7$.
+\end{proof}
 
 \newpage
-\step{What the derivative circuit saves}
-Suppose the path has $k$ gates of type \XOR{}. Keep all gates off the path, even those no longer needed for the output. In~\eqref{eq:chain} every \XOR{} contributes a factor of one and can be dropped. Every \AND{} contributes a literal of its side input. There is at least one such gate since $D$ is nonconstant. The first literal is free, and each later one costs at most one conjunction. The resulting circuit for $D$ has size at most
-\begin{equation}\label{eq:budget}
-                             S-k-1 .
-\end{equation}
-
-Call the origin and the three unit vectors \emph{light} inputs, and the other inputs \emph{heavy}. On light inputs the final derivative equals one. Every \AND{} on the path is therefore enabled and passes the path value up to a fixed phase. Following the path with $c=0$ gives, on the light inputs,
-\[
-                 E_3(z)=\gamma\xor t_1(z)\xor\cdots\xor t_k(z),
-\]
-where the $t_i$ are the side signals of the \XOR{} gates and $\gamma$ is a fixed bit. Since $E_3$ differs between the origin and each unit vector, $k\ge1$. If $k=1$, the derivative circuit also supplies a signal $t=t_1$ that is \emph{fully sensitive at the origin}, meaning that
-\begin{equation}\label{eq:sens}
-             t(e_i)\ne t(0)\qquad (i=1,2,3).
-\end{equation}
-Thus a four-gate lower bound for $D$ already rules out $S\le6$ if $k\ge2$. For a single \XOR{} we must charge the extra gate required by~\eqref{eq:sens}.
-
 \sect{Three-input circuits and sensitivity}\label{sec:three}
+For both $E_3$ and $D$ every setting of one bit leaves both others essential. Thus at an \AND{} on two primary inputs both must be read again, since blocking on either would otherwise hide the other. Also, for pair weights $0,1,2$ the functions of the last bit $z$ are $z,\bar z,0$ for $E_3$ and $1,\bar z,0$ for $D$. In particular, no pair can be summarized by one bit. We adapt the argument of~\cite[Chapter~4, \S1]{KCKG}.
+
 \begin{lemma}\label{lem:three}
 Each of $E_3$ and $D$ has minimum size four.
 \end{lemma}
 \begin{proof}
-For $E_3$ use Section~\ref{sec:upper}. For $D$ complement the majority formula
-$x\xor((x\xor y)(x\xor z))$. For the lower bound write $P_h$ for the symmetric function with values $(h,1,0,0)$ on weights $0,1,2,3$. Thus $P_0=E_3$ and $P_1=D$.
+For $E_3$ use Section~\ref{sec:upper}. For $D$ complement $x\xor((x\xor y)(x\xor z))$.
 
-Suppose a minimum circuit has $S\le3$ gates. All three inputs are essential. As in Lemma~\ref{lem:path}, there are $S+1-3\le1$ retained uses. Name the inputs so the first gate reads $x,y$ and $y$ is never read again. For each fixed $x$, the output depends on $y$ when $z=\bar x$. Hence the first gate is $p=x\xor y$ up to phase.
+With at most three gates we have at most one extra read by~\eqref{eq:extra}. The first gate needs a repeated input $x$ by the three restrictions above. Both reads of $x$ must be at \XOR{} gates. Blocking either reader would remove three gates while leaving two essential inputs.
 
-Recovering $y=x\xor p$ shows that $x,p,z$ are independent coordinates. The remaining circuit has at most two gates and must compute
-\[
-   P_h(x,x\xor p,z)=
-     \begin{cases}
-          \bar z,&p=1,\\
-          \bar x(h\lor z),&p=0.
-     \end{cases}
-\]
-In a two-gate circuit depending on three inputs, some pair is seen only through the first gate, so fixing that pair gives at most two functions of the remaining bit. Every pair here gives three.
-\begin{center}
-\begin{tabular}{@{}c@{\qquad}ccc@{\qquad}ccc@{}}
-\toprule
-Fixed pair & \multicolumn{3}{c}{Pair values} & \multicolumn{3}{c}{Respective functions}\\
-\midrule
-$(x,p)$ & 00 & 01 & 10 & $h\lor z$ & $\bar z$ & $0$\\
-$(x,z)$ & 01 & 10 & 11 & $\bar p$ & $p$ & $0$\\
-$(p,z)$ & 01 & 10 & 11 & $\bar x$ & $1$ & $0$\\
-\bottomrule
-\end{tabular}
-\end{center}
-The three entries in each row are distinct for either value of $h$.
+Write the first gate as $x\xor y$. If the other read of $x$ is at the output, flipping $x,y$ together flips the answer, impossible when $x\ne y$. Otherwise the second gate adds $x$ to either $x\xor y$ or $z$. The first choice just recovers $y$. The second leaves only $x\xor y$ and $x\xor z$ for the output, so complementing all inputs preserves the answer. Both functions distinguish weights one and two.
 \end{proof}
 
-\newpage
 \begin{lemma}\label{lem:joint}
-A circuit computing $D$ and also providing a signal satisfying~\eqref{eq:sens} has at least five gates.
+Computing $D$ together with a signal satisfying~\eqref{eq:sens} requires five gates.
 \end{lemma}
 \begin{proof}
-Suppose four gates suffice. By Lemma~\ref{lem:three} the circuit is minimum for $D$ alone. Name the gates in order $q=q(x,y),A,B,G$, with $z$ the third input. Absorb the output phase into $G$. Then $G$ reads $B$ and one earlier signal. No primary input, $q$ or $G$ satisfies~\eqref{eq:sens}. We call a signal satisfying this condition \emph{sensitive} in this proof.
+Suppose four suffice. By Lemma~\ref{lem:three} the circuit is minimum for $D$ alone. Write its gates in order as $q=q(x,y),A,B,G$. Then $G$ reads $B$, and only $A,B$ can satisfy~\eqref{eq:sens}.
 
-\step{If one input of $G$ is sensitive, so is the other}
-Suppose $G(U,V)=D$ with $U$ sensitive and $V$ unchanged between the origin and some unit vector. Since $U$ changes there, $G$ accepts both values of $U$ when $V=V(0)$. Thus $V$ has the opposite value on every heavy input. If $V$ equals $V(0)$ on all unit vectors, it already computes $D$ up to phase, impossible in three gates. Otherwise the unit vectors realize both values of $V$ with a common value of $U$. Now $G$ accepts either value of $V$ at that value of $U$, forcing $U$ to have the opposite value on every heavy input. Then $U$ computes $E_3$ up to phase, again impossible in three gates.
+Call the origin and unit vectors \emph{light}, and the other points \emph{heavy}. No earlier signal can separate the unit vectors from the heavy points. Depending on its value at the origin it would compute $E_3$ or $D$ up to negation in at most three gates.
 
-\step{Neither input of $G$ can be sensitive}
-Otherwise both are sensitive, so they must be $A$ and $B$. Then $B$ cannot read $A$, since $B$ and $G$ could be replaced by one gate on $A$ and the other operand of $B$. A sensitive gate fed from $\{x,y,z,q\}$ must read $z$ to detect its unit vector and $q$ to detect both others. Thus $A$ and $B$ are functions of $q,z$. Yet $D$ cannot be a function of $q,z$ since fixing $x,y$ to have weight $0,1,2$ gives the three functions $1,\bar z,0$.
+\step{Neither input of $G$ satisfies~\eqref{eq:sens}}
+Suppose one does. If $G$ is an \AND{}, the blocking value of that signal occurs on a light point, so all heavy points have its enabling value. If it blocks on the unit vectors, it separates them from the heavy points. If it blocks at the origin, the other operand separates them. Both are impossible.
 
-\step{A sensitive signal earlier in the circuit}
-Only $A$ remains. It must use $q,z$, and $q$ must flip on each of the $x$ and $y$ unit vectors. Write $B=b(A,u)$ and $D=G(B,v)$ with $u,v\in\{x,y,z,q\}$. Here $u\ne v$ by the same two-gate compression, and one of them must be $x$ or $y$ since $q,z$ alone do not suffice.
+If $G$ is an \XOR{}, both operands satisfy~\eqref{eq:sens} since $D$ is constant on light points. They must be $A,B$. Then $B$ cannot read $A$, since $B,G$ would collapse to one binary gate. To satisfy~\eqref{eq:sens} using $x,y,z,q$, each must read $q,z$ to detect changes in all three bits. Yet $q,z$ cannot determine $D$.
 
-On the unit vectors, $x,y,z$ each isolate their own vector, and $q$ isolates the $z$ vector. Thus $u$ and $v$ give different partitions. Two unit vectors agree on $u$ but differ on $v$. They agree on $A$, hence on $B$, so $G$ accepts both values of $v$ for that value of $B$. All heavy inputs must have the other value of $B$.
-
-Every primary input takes both values on heavy inputs. If $v=q$, suppose by symmetry that $u=x$. The outputs at $100$ and $110$ differ with $x,z$ fixed, forcing $q(1,0)\ne q(1,1)$. Hence $q$ takes different values at $101$ and $111$. In either case, $G$ rejects both values of $v$ when $B$ has its common value on heavy inputs. On every light input $B$ must therefore take the opposite value. Thus $B$ computes $D$ up to phase in three gates, contradicting Lemma~\ref{lem:three}.
-\end{proof}
-
-\begin{lemma}\label{lem:four}
-The function $E_4=F_{4,1}$ needs at least seven gates.
-\end{lemma}
-\begin{proof}
-Let $S$ be the minimum size. If $S\le6$, Lemma~\ref{lem:path} gives a path and~\eqref{eq:budget} gives $D$ in at most $S-k-1$ gates. For $k\ge2$ Lemma~\ref{lem:three} gives $S\ge4+k+1\ge7$. For $k=1$ the circuit also provides~\eqref{eq:sens}, so Lemma~\ref{lem:joint} gives $S\ge5+1+1=7$.
-\end{proof}
-
-\step{Attaining both bounds}
-For inputs $c,x,y,z$ compute $a=x\xor y$, $u=x\xor z$, $P=a\xor z$ and $L=a\lor u$. These four gates give the parity $P$ and the encoded high bit $L$ from Section~\ref{sec:upper}. A fifth gate gives $D=\overline{L\xor P}$, with $P$ satisfying~\eqref{eq:sens}. Two more gates suffice for
+\step{An earlier signal}
+Only $A$ remains. It must read $q,z$, and $q$ must flip on the $x$ and $y$ unit vectors. Write
 \[
-                     E_4(c,x,y,z)=(c\xor P)D.
+           B=b(A,u),\qquad D=G(B,v),\qquad u,v\in\{x,y,z,q\}.
 \]
-Indeed, $D$ excludes two or more ones among $x,y,z$. With at most one such bit set, odd total parity is precisely the desired test.
+We have $u\ne v$ by the same two-gate compression. One must be $x$ or $y$, since $q,z$ alone do not suffice.
+
+If $v=q$, then $q$ is read twice. It cannot be an \AND{}, since this would force extra reads of $x,y,q$, exceeding the two allowed by~\eqref{eq:extra}. Thus $v$ is a primary or $x\xor y$ up to negation. Either takes both values on both light and heavy points, so $G$ must be an \XOR{}.
+
+On the unit vectors each primary singles out its own vector and $q$ singles out the $z$ vector. Hence $u,v$ give different partitions. Two unit vectors agree on $u$ but differ on $v$. They agree on $A$ and thus on $B$, so the final \XOR{} distinguishes them, a contradiction.
+\end{proof}
+
+\step{Sharpness}
+The three-bit prefix of Section~\ref{sec:upper} gives $p,L_1$ in four gates. A fifth gives $D=\overline{L_1\xor p}$, and $p$ satisfies~\eqref{eq:sens}. Two more give $E_4(c,x,y,z)=(c\xor p)D$.
 
 \newpage
 \sect{Completing the lower bound}\label{sec:finish}
 \begin{proof}[Proof of Theorem~\ref{thm:main}]
-Section~\ref{sec:upper} gives all upper bounds. For $n\le1$ all functions are free. For $n=2$ the first three predicates depend on both bits and the last is constant. For $n=3$ each conjunction needs two gates, and Lemma~\ref{lem:three} handles $E_3$ and its image under complementing all inputs.
+Section~\ref{sec:upper} gives all upper bounds. The table for $n\le2$ is immediate. For $n=3$ each conjunction needs two gates, and Lemma~\ref{lem:three} handles $E_3$ and its image under complementing all inputs.
 
-For $n=4$ the two odd residues follow from Lemma~\ref{lem:four} and input complementation. The predicate of weight two gives three distinct functions when any pair is fixed. Fix a repeated input to one, losing two gates and leaving $E_3$. Thus $C(4,2)\ge6$.
+For $n=4$ the two odd residues follow from Lemma~\ref{lem:four} and input complementation. For weight two, fix a repeated input to one. This removes two gates and leaves $E_3$, so $C(4,2)\ge6$.
 
 \step{All four bits equal}
-Write $A_j$ for the all-equal predicate on $j$ bits. Both $A_3$ and $A_4$ have three different restrictions on each pair. Thus $A_3$ needs at least three gates by the two-gate argument in Lemma~\ref{lem:three}. In a circuit with $s$ gates computing $A_4$, the $2s$ incoming wires must read four inputs and $s-1$ nonoutput gates. A repeated input forces $s\ge4$. At equality there is just one extra read. Hence a gate fed by primary inputs reads the repeated input $x$ and a singly read input $y$. It must be an \XOR{} up to phase since $y$ stays essential for both values of $x$. Setting $y=x$ removes that gate and a reader, leaving at most two gates for $A_3$, a contradiction. This proves $C(4,0)\ge5$.
+Write $A_j$ for the all-equal test on $j$ bits. Fixing a pair in $A_3$ gives the three functions $\bar z,0,z$, so two gates do not suffice. If $A_4$ had a minimum circuit with at most four gates, there would be at most one extra read by~\eqref{eq:extra}. The first gate must read a repeated input $x$ and a singly read input $y$. It is an \XOR{} since $y$ stays essential for both values of $x$. Setting $y=x$ removes this gate and a reader while leaving $A_3$ in at most two gates, a contradiction.
 
-\step{Five and six inputs}
-At $n=5$, fix a repeated input to zero for odd $r$ and to one for even $r$. The four-input residue is then odd. This gives $C(5,r)\ge2+7=9$. At $n=6$ fixing a repeated input similarly gives $C(6,r)\ge2+9=11$. For even $r$, Lemma~\ref{lem:step} improves this to
+\step{Starting the induction}
+At $n=5$, fix a repeated input to zero for odd $r$ and to one for even $r$. The four-input residue is then odd, giving $C(5,r)\ge2+7=9$. Fixing a repeated input at $n=6$ gives $C(6,r)\ge2+9=11$. For even $r$ Lemma~\ref{lem:step} gives
 \[
-            C(6,r)\ge\min\{3+9,\,5+7\}=12,
+           C(6,r)\ge\min\{3+9,\,5+7\}=12
 \]
 since $r-1$ is odd.
 
 \step{Induction}
-Write $B(n,r)$ for the right side of~\eqref{eq:size} for $n\ge5$. For $n\ge7$ we have
+Write $B(n,r)$ for the right side of~\eqref{eq:size}. For $n\ge7$ and any residue $s$,
 \[
- B(n-2,r-1)+5=B(n,r),\qquad B(n-1,s)+3\ge B(n,r)
+ B(n-2,r-1)+5=B(n,r),\qquad B(n-1,s)+3\ge B(n,r).
 \]
-for every residue $s$. Indeed the first step preserves $n-2r$ and the floor term drops by five. In the second step the floor term drops by three for even $n$, when the preceding odd row has no discount, and by two for odd $n$, when the preceding row can have a discount of one. Both alternatives in Lemma~\ref{lem:step} now give the required lower bound by induction.
+The two-input step preserves $n-2r$. In the one-input step the floor term drops by three for even $n$, when the preceding odd row has no discount, and by two for odd $n$, when the preceding row can have a discount of one. Lemma~\ref{lem:step} now gives the required lower bound by induction.
 \end{proof}
 
 \step{Formalization}
-The \href{https://github.com/aristk/mod4b2}{Lean 4.32.2 proof} uses only the standard toolchain. The function \texttt{construct} in \texttt{UpperBound.lean} builds the circuits of Section~\ref{sec:upper}. In \texttt{MainTheorem.lean}, \texttt{build n r} calls \texttt{construct (List.range n) r}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. Sections~\ref{sec:four} and~\ref{sec:three} give \texttt{private\_path}, \texttt{joint\_size} and \texttt{one\_hot\_four}. Section~\ref{sec:finish} gives \texttt{lower\_bound}.
+The \href{https://github.com/aristk/mod4b2}{Lean 4.32.2 proof} uses only the standard toolchain. The function \texttt{build n r} in \texttt{MainTheorem.lean} calls \texttt{construct (List.range n) r} from \texttt{UpperBound.lean}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. In Section~\ref{sec:four}, \texttt{Minimum.extra\_reads} yields~\eqref{eq:extra} and \texttt{private\_path} gives the path used in \texttt{one\_hot\_four}. Section~\ref{sec:three} corresponds to \texttt{four\_gates} and \texttt{joint\_size}, and Section~\ref{sec:finish} to \texttt{lower\_bound}.
 
 \begin{thebibliography}{9}\small
 \bibitem{Stockmeyer}
@@ -404,12 +315,18 @@ L.~J. Stockmeyer.
 
 \bibitem{KKY}
 A.~Kojevnikov, A.~S. Kulikov and G.~Yaroslavtsev.
-\href{https://www.pdmi.ras.ru/preprint/2008/08-18.html}{Circuit complexity of MOD-functions}.
-PDMI Preprint 18/2008, St.~Petersburg, 2008.
+\href{https://www.pdmi.ras.ru/preprint/2008/08-18.html}{Circuit Complexity of MOD-functions}.
+PDMI Preprint 18/2008, English version, St.~Petersburg, 2008.
 
 \bibitem{Collection}
 A.~S. Kulikov.
 \href{https://github.com/alexanderskulikov/boolean-circuits/tree/97b8a1e71841fe169863a7f71c259db9c419dedf\#known-bounds}{Efficient Boolean circuits for some symmetric functions}.
 GitHub, revision \texttt{97b8a1e}, table of known bounds, $\MOD_4$ over $\B$.
+
+\bibitem{KCKG}
+A.~Kojevnikov, N.~Chukhin, A.~S. Kulikov and A.~Golovnev.
+\href{https://zenodo.org/records/25577356}{Knuth's conjecture on the gate complexity of MOD 3}.
+Zenodo preprint, version 0.1.0 (2026).
+\href{https://doi.org/10.5281/zenodo.25577356}{doi:10.5281/zenodo.25577356}.
 \end{thebibliography}
 \end{document}

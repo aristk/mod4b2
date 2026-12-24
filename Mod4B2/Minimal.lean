@@ -18,7 +18,10 @@ def Gate.Parity (g : Gate) : Prop :=
 def Blocks (g : Gate) (u : Signal) : Prop :=
   ∃ b c, ∀ x, u x = b → g.out x = c
 
-variable {S T : Pool} {u w f : Signal} {A B C D : Program} {g a b : Gate}
+def Takes (g : Gate) (x y : Signal) : Prop :=
+  (g.left = x ∧ g.right = y) ∨ (g.left = y ∧ g.right = x)
+
+variable {S T : Pool} {u v w x y f : Signal} {A B C D : Program} {g a b : Gate}
 variable {ρ : Input → Input} {s : List Nat}
 
 theorem Legal.replace (h : Legal S C)
@@ -113,25 +116,49 @@ theorem Minimum.head_bits (h : Minimum (inputs s) f (g::C)) :
   · exact False.elim (h.not_fixed_arg (.inr h0) hz)
   exact ⟨i,hi,j,hj,fun e => h.distinct (hl.trans ((congrArg bit e).trans hr.symm)),hl,hr⟩
 
+theorem Takes.left (ht : Takes g x y) : g.Reads x :=
+  ht.elim (fun h => .inl h.1) (fun h => .inr h.2)
+
+theorem Takes.right (ht : Takes g x y) : g.Reads y :=
+  ht.elim (fun h => .inr h.2) (fun h => .inl h.1)
+
+theorem Takes.cases (ht : Takes g x y) (hw : g.Reads w) : w = x ∨ w = y := by
+  rcases ht with ⟨h1,h2⟩ | ⟨h1,h2⟩ <;> rcases hw with e|e
+  · exact .inl (e.symm.trans h1)
+  · exact .inr (e.symm.trans h2)
+  · exact .inr (e.symm.trans h1)
+  · exact .inl (e.symm.trans h2)
+
+theorem Takes.two (h1 : g.Reads x) (h2 : g.Reads y) (hne : x ≠ y) : Takes g x y := by
+  rcases h1 with e|e <;> rcases h2 with f|f
+  · exact False.elim (hne (e.symm.trans f))
+  · exact .inl ⟨e,f⟩
+  · exact .inr ⟨f,e⟩
+  · exact False.elim (hne (e.symm.trans f))
+
 theorem Gate.Parity.eval (h : g.Parity) (hl : g.left = u) (hr : g.right = w) :
     ∃ p, ∀ x, g.out x = ((u x ^^ w x) ^^ p) := by
   obtain ⟨p,hp⟩ := h
   exact ⟨p,fun x => by simp only [Gate.out,hp,hl,hr]⟩
 
-theorem Gate.Reads.split (hr : g.Reads u) :
-    ∃ v, (g.left = u ∧ g.right = v) ∨ (g.left = v ∧ g.right = u) := by
+theorem Gate.Reads.split (hr : g.Reads u) : ∃ v, Takes g u v := by
   rcases hr with h | h
   · exact ⟨g.right,.inl ⟨h,rfl⟩⟩
   · exact ⟨g.left,.inr ⟨rfl,h⟩⟩
 
-theorem Gate.Parity.other (h : g.Parity) (hr : g.Reads u) :
-    ∃ v p, g.Reads v ∧ (g.left = u ∧ g.right = v ∨ g.left = v ∧ g.right = u) ∧
-        ∀ x, g.out x = ((u x ^^ v x) ^^ p) := by
-  obtain ⟨v,⟨hl,ht⟩ | ⟨hl,ht⟩⟩ := hr.split
-  · obtain ⟨p,hp⟩ := h.eval hl ht
-    exact ⟨v,p,.inr ht,.inl ⟨hl,ht⟩,hp⟩
-  · obtain ⟨p,hp⟩ := h.eval hl ht
-    exact ⟨v,p,.inl hl,.inr ⟨hl,ht⟩,fun x => (hp x).trans (by rw [Bool.xor_comm (v x)])⟩
+theorem Takes.parity (h : Takes g x y) (hp : g.Parity) :
+    ∃ p, ∀ z, g.out z = ((x z ^^ y z) ^^ p) := by
+  rcases h with ⟨hl,hr⟩|⟨hl,hr⟩
+  · exact hp.eval hl hr
+  obtain ⟨p,he⟩ := hp.eval hl hr
+  exact ⟨p,fun z => (he z).trans (by rw [Bool.xor_comm (y z)])⟩
+
+theorem Minimum.other_side (h : Minimum S f (a::C)) (hr : a.Reads x) :
+    ∃ y, S y ∧ Takes a x y ∧ y ≠ x := by
+  obtain ⟨y,ht⟩ := hr.split
+  refine ⟨y,h.legal.1.mem ht.right,ht,?_⟩
+  rintro rfl
+  rcases ht with ⟨h1,h2⟩|⟨h1,h2⟩ <;> exact h.distinct (h1.trans h2.symm)
 
 private theorem analyze (o : Op) :
     (∃ p, ∀ a b, o a b = ((a ^^ b) ^^ p)) ∨

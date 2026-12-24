@@ -1,4 +1,5 @@
 import Mod4B2.Common
+import Mod4B2.Essential
 
 set_option autoImplicit false
 
@@ -13,32 +14,8 @@ deletions left in the list, that successor cannot also be a reader
 of a fixed incoming signal.
 -/
 
-variable {S : Pool} {f u : Signal} {ρ : Input → Input}
+variable {u : Signal}
 variable {s d : List Nat} {r i j : Nat} {q t a b : Gate} {P R C : Program}
-
-theorem Minimum.unique_when_two (h : Minimum S f R)
-    (hl : (deleted ρ (P++R)).length ≤ 2) (hf : ¬ Fixed (f ∘ ρ))
-    (ha : a ∈ R) (hx : Fixed (a.out ∘ ρ)) (hu : S u) (hv : Fixed (u ∘ ρ)) :
-    Sole (P++R) u a := by
-  have hd : a ∈ deleted ρ (P++R) :=
-    mem_deleted.mpr ⟨List.mem_append_right _ ha,.inr (.inr hx)⟩
-  have inc : ∀ {g}, g ∈ deleted ρ R → g ∈ deleted ρ (P++R) := by
-    rw [deleted_append]
-    exact fun {_} => List.mem_append_right _
-  obtain ⟨b,hb,hr,hd'⟩ := h.fixed_reader ha hx hf
-  have hn : a ≠ b := fun e => h.no_loop hb (e ▸ hr)
-  have he : ∀ {g}, g ∈ deleted ρ (P++R) → g = a ∨ g = b :=
-    fun {_} => at_most_two hl hd (inc hd') hn
-  intro g hg hg'
-  rcases he (mem_deleted.mpr ⟨hg,hv.reader hg'⟩) with e | e
-  · exact e
-  subst g
-  have hne : u ≠ a.out := fun e => h.new_output ha (Free.of_mem (e ▸ hu))
-  have hz := hv.through hx hne hg' hr
-  obtain ⟨c,_,ht,hc⟩ := h.fixed_reader hb hz hf
-  rcases he (inc hc) with e | e <;> subst c
-  · exact False.elim (h.no_cycle hb ha hr ht)
-  · exact False.elim (h.no_loop hb ht)
 
 namespace PairCase
 
@@ -97,21 +74,10 @@ theorem five (hp : s.Perm (i::j::d)) :
 
 end PairCase
 
-theorem test_not_free (hs : s.Nodup) (hl : 4 ≤ s.length) (r : Nat) :
-    ¬ Free (inputs s) (test s r) := by
-  rintro ⟨w,rfl | ⟨i,hi,rfl⟩,p,hp⟩
-  · exact test_nonconstant hs (by omega) r ⟨p false,hp⟩
-  have he := List.perm_cons_erase hi
-  have hn := List.length_erase_of_mem hi
-  have hf : ¬ Fixed (test s r ∘ setBit i false) := by
-    rw [single_restriction hs he]
-    exact test_nonconstant (hs.erase i) (by omega) _
-  exact not_unary_of_fixed (fixed_input _ _) hf ⟨p,hp⟩
-
 theorem Minimum.repeat_input (h : Minimum (inputs s) (test s r) C)
     (hs : s.Nodup) (hl : 4 ≤ s.length) : ∃ i ∈ s, Fork C (bit i) := by
   cases C with
-  | nil => exact False.elim (test_not_free hs hl r (by simpa using h.result))
+  | nil => exact False.elim ((test_vital hs (r := r) (by omega)).not_free hs (by omega) (by simpa using h.result))
   | cons g C =>
     obtain ⟨i,hi,j,hj,hn,hx,hy⟩ := h.head_bits
     obtain ⟨a,ha,hr⟩ := h.repeated hs hl hi hj hn hx hy
@@ -141,7 +107,7 @@ theorem Minimum.descend (h : Minimum (inputs s) (test s r) C)
   by_cases hquiet : ∀ D, Minimum (inputs s) (test s r) D → Quiet s D
   · right
     cases C with
-    | nil => exact False.elim (test_not_free hs (by omega) r (by simpa using h.result))
+    | nil => exact False.elim ((test_vital hs (r := r) (by omega)).not_free hs (by omega) (by simpa using h.result))
     | cons q C =>
       obtain ⟨i,j,P,t,R,hc,he⟩ := choose_pair h hs hl hquiet
       obtain ⟨d,hp⟩ := split_pair hc.first hc.second hc.ne

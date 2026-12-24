@@ -16,25 +16,10 @@ structure FirstGate (i j k : Nat) (q : Signal) : Prop where
   names : [i,j,k].Nodup
   pair : Binary (bit i) (bit j) q
 
-abbrev early (i j k : Nat) (q : Signal) := put (inputs [i,j,k]) q
-
 def Distinguishes (i j : Nat) (q : Signal) : Prop :=
   q (unitAt i) ≠ q blank ∧ q (unitAt j) ≠ q blank
 
 variable {i j k : Nat} {q t u v w : Signal} {g : Gate}
-
-theorem Binary.agree (h : Binary u v w) {x y : Input}
-    (hu : u x = u y) (hv : v x = v y) : w x = w y := by
-  obtain ⟨o,ho⟩ := h
-  exact (ho x).trans ((op_congr o hu hv).trans (ho y).symm)
-
-theorem early_options (h : early i j k q w) :
-    w = zero ∨ w = bit i ∨ w = bit j ∨ w = bit k ∨ w = q := by
-  rcases h with (rfl|⟨a,ha,rfl⟩)|rfl
-  · exact .inl rfl
-  · simp only [List.mem_cons,List.not_mem_nil,or_false] at ha
-    rcases ha with rfl|rfl|rfl <;> simp
-  · exact .inr (.inr (.inr (.inr rfl)))
 
 namespace FirstGate
 
@@ -45,9 +30,6 @@ theorem distinct : i ≠ j ∧ i ≠ k ∧ j ≠ k := by
   have hn := h.names
   simp at hn
   exact ⟨hn.1.1,hn.1.2,hn.2⟩
-
-theorem swap : FirstGate j i k q :=
-  ⟨h.names.perm (.swap _ _ _),h.pair.swap⟩
 
 theorem agrees_k (hu : early i j k q u) (hn : u ≠ bit k) :
     u (unitAt k) = u blank := by
@@ -83,78 +65,36 @@ theorem sensitive_source (hu : early i j k q u) (hb : Binary (bit k) u t)
   exact ⟨he,he ▸ And.intro hai haj⟩
 
 theorem sensitive_gate (hg : g.Ready (early i j k q)) (ht : FullChange [i,j,k] g.out) :
-    Binary q (bit k) g.out ∧ Distinguishes i j q := by
+    Takes g q (bit k) ∧ Distinguishes i j q := by
   have hr : g.Reads (bit k) := by
     apply Classical.byContradiction
     intro hn
     exact ht.at_unit h.names (i := k) (by simp) (op_congr g.op
       (h.agrees_k hg.1 fun e => hn (.inl e)) (h.agrees_k hg.2 fun e => hn (.inr e)))
-  obtain ⟨u,hu,hb,_⟩ := hr.other_input
-  obtain ⟨rfl,hd⟩ := h.sensitive_source (hg.mem hu) hb ht
-  exact ⟨hb.swap,hd⟩
+  obtain ⟨u,hu⟩ := hr.split
+  have hb : Takes g u (bit k) := hu.symm
+  obtain ⟨rfl,hd⟩ := h.sensitive_source (hg.mem hb.left) hb.binary.swap ht
+  exact ⟨hb,hd⟩
 
 theorem no_pair : ¬ Binary q (bit k) (atMostOne [i,j,k]) := by
-  intro hb
-  obtain ⟨p,hp⟩ := h.pair
-  obtain ⟨o,ho⟩ := hb
-  let F : Ternary := fun a b c => decide (a.toNat + b.toNat + c.toNat ≤ 1)
-  have hi : Irreducible F := by
-    apply three_residuals false false true false true true true false false <;> simp [F]
-  apply hi p o
-  intro a b c
-  have he := ho (triple i j k a b c)
-  obtain ⟨h1,h2,h3⟩ := triple_bits h.names a b c
-  rw [hp,bit,bit,bit] at he
-  simp only [h1,h2,h3] at he
-  rw [← he]
-  exact Bool.eq_iff_iff.mpr (by rw [atMostOne_iff,triple_count h.names]; simp [F])
+  obtain ⟨_,_,hq,hk,hne⟩ := (lowWeight_rows h.names true).collision h.names (.refl _) h.pair
+  exact fun hb => hne (hb.agree hq hk)
 
-end FirstGate
+omit h in
+theorem from_pair (hu : early i j k q u) (hi : u ≠ bit i) (hj : u ≠ bit j) :
+    Binary q (bit k) u := by
+  rcases early_options hu with rfl|rfl|rfl|rfl|rfl
+  · exact ⟨fun _ _ => false,fun _ => rfl⟩
+  · contradiction
+  · contradiction
+  · exact ⟨fun _ b => b,fun _ => rfl⟩
+  · exact ⟨fun a _ => a,fun _ => rfl⟩
 
-/-- If the data in q and k are supplemented by u and v, these four
-signals must distinguish opposite answers. -/
-def SeparatesMajority (i j k : Nat) (q u v : Signal) : Prop :=
-  ∀ x y, q x = q y → x k = y k → u x = u y → v x = v y →
-    atMostOne [i,j,k] x = atMostOne [i,j,k] y
-
-namespace FirstGate
-
-variable (h : FirstGate i j k q)
-include h
-
-theorem needs_raw (hu : early i j k q u) (hv : early i j k q v)
-    (hs : SeparatesMajority i j k q u v) :
-    u = bit i ∨ u = bit j ∨ v = bit i ∨ v = bit j := by
-  apply Classical.byContradiction
-  intro hn
-  have he : ∀ x y, q x = q y → x k = y k →
-      atMostOne [i,j,k] x = atMostOne [i,j,k] y := by
-    intro x y heq hek
-    have hu' : u = zero ∨ u = bit k ∨ u = q :=
-      (early_options hu).imp_right fun hw => (hw.resolve_left (fun e => hn (.inl e))).resolve_left
-        (fun e => hn (.inr (.inl e)))
-    have hv' : v = zero ∨ v = bit k ∨ v = q :=
-      (early_options hv).imp_right fun hw => (hw.resolve_left (fun e => hn (.inr (.inr (.inl e))))).resolve_left
-        (fun e => hn (.inr (.inr (.inr e))))
-    apply hs x y heq hek
-    · rcases hu' with rfl|rfl|rfl
-      · rfl
-      · exact hek
-      · exact heq
-    · rcases hv' with rfl|rfl|rfl
-      · rfl
-      · exact hek
-      · exact heq
-  apply h.no_pair
-  classical
-  let pairValue := fun a b => ∃ z, q z = a ∧ z k = b ∧ atMostOne [i,j,k] z = true
-  refine ⟨fun a b => decide (pairValue a b),fun x => ?_⟩
-  apply Bool.eq_iff_iff.mpr
-  rw [decide_eq_true_eq]
-  exact ⟨fun hx => ⟨x,rfl,rfl,hx⟩,fun ⟨z,hq,hk,hz⟩ => (he z x hq hk).symm.trans hz⟩
-
+/-- Distinct side inputs give different partitions of the unit vectors.
+The only exception, the pair q and k, cannot determine the result. -/
 theorem collisions (hu : early i j k q u) (hv : early i j k q v)
-    (hd : Distinguishes i j q) (hs : SeparatesMajority i j k q u v)
+    (hd : Distinguishes i j q)
+    (hs : Binary q (bit k) u → Binary q (bit k) v → Binary q (bit k) (atMostOne [i,j,k]))
     (huv : u ≠ v) (hv0 : v ≠ zero) :
     ∃ a ∈ [i,j,k], ∃ b ∈ [i,j,k], u (unitAt a) = u (unitAt b) ∧ v (unitAt a) ≠ v (unitAt b) := by
   obtain ⟨hij,hik,hjk⟩ := h.distinct
@@ -184,74 +124,26 @@ theorem collisions (hu : early i j k q u) (hv : early i j k q v)
     · contradiction
     · exact (unit_other hik.symm).trans (unit_other hjk.symm).symm
     · exact bool_eq_of_ne hd.1 hd.2
-  · rcases ((h.needs_raw hu hv hs).resolve_left hi).resolve_left hj with rfl|rfl
+  · have need : v = bit i ∨ v = bit j := by
+      apply Classical.byContradiction
+      intro hn
+      exact h.no_pair (hs (from_pair hu hi hj)
+        (from_pair hv (fun e => hn (.inl e)) (fun e => hn (.inr e))))
+    rcases need with rfl|rfl
     · simp [bit,unit_other hij]
     · simp [bit,unit_other hij.symm]
 
-theorem heavy_pair (a b : Bool) (hc : a = true ∨ b = true) :
-    atMostOne [i,j,k] (triple i j k a b true) = false := by
-  apply atMostOne_heavy
-  rw [triple_count h.names]
-  rcases hc with rfl | rfl <;> simp
-
-theorem heavy_q (hu : early i j k q u) (hne : u ≠ q) (hs : SeparatesMajority i j k q u q) (b : Bool) :
-    ∃ z, atMostOne [i,j,k] z = false ∧ q z = b := by
-  have eq : ∀ a d, q (triple i j k a d true) = q (triple i j k a d false) := by
-    intro a d
-    exact h.pair.agree
-      ((triple_bits h.names _ _ _).1.trans (triple_bits h.names _ _ _).1.symm)
-      ((triple_bits h.names _ _ _).2.1.trans (triple_bits h.names _ _ _).2.1.symm)
-  have one : ∀ a d : Bool, a.toNat + d.toNat = 1 →
-      u (triple i j k a d false) = u (triple i j k true true false) →
-      q (triple i j k a d true) ≠ q (triple i j k true true true) := by
-    intro a d hw he hq
-    rw [eq,eq] at hq
-    have hc := hs _ _ hq
-      ((triple_bits h.names _ _ _).2.2.trans (triple_bits h.names _ _ _).2.2.symm) he hq
-    have hx : atMostOne [i,j,k] (triple i j k a d false) = true :=
-      atMostOne_light (by rw [triple_count h.names,hw]; simp)
-    have hy : atMostOne [i,j,k] (triple i j k true true false) = false :=
-      atMostOne_heavy (by rw [triple_count h.names]; simp)
-    rw [hx,hy] at hc
-    contradiction
-  have get : ∃ a d, (a = true ∨ d = true) ∧
-      q (triple i j k a d true) ≠ q (triple i j k true true true) := by
-    rcases early_options hu with rfl|rfl|rfl|rfl|rfl
-    · exact ⟨true,false,.inl rfl,one _ _ rfl rfl⟩
-    · exact ⟨true,false,.inl rfl,one _ _ rfl
-        ((triple_bits h.names _ _ _).1.trans (triple_bits h.names _ _ _).1.symm)⟩
-    · exact ⟨false,true,.inr rfl,one _ _ rfl
-        ((triple_bits h.names _ _ _).2.1.trans (triple_bits h.names _ _ _).2.1.symm)⟩
-    · exact ⟨true,false,.inl rfl,one _ _ rfl
-        ((triple_bits h.names _ _ _).2.2.trans (triple_bits h.names _ _ _).2.2.symm)⟩
-    · contradiction
-  obtain ⟨a,d,hw,hne⟩ := get
-  exact bool_both (p := fun c => ∃ z, atMostOne [i,j,k] z = false ∧ q z = c) hne
-    ⟨_,h.heavy_pair _ _ hw,rfl⟩ ⟨_,h.heavy_pair _ _ (.inl rfl),rfl⟩ b
-
-theorem heavy_values (hu : early i j k q u) (hv : early i j k q v)
-    (hs : SeparatesMajority i j k q u v) (huv : u ≠ v) (hv0 : v ≠ zero) (b : Bool) :
-    ∃ z, atMostOne [i,j,k] z = false ∧ v z = b := by
-  rcases (early_options hv).resolve_left hv0 with rfl|rfl|rfl|e
-  · exact ⟨triple i j k b true true,h.heavy_pair _ _ (.inr rfl),(triple_bits h.names _ _ _).1⟩
-  · exact ⟨triple i j k true b true,h.heavy_pair _ _ (.inl rfl),(triple_bits h.names _ _ _).2.1⟩
-  · exact ⟨triple i j k true true b,atMostOne_heavy (by
-      rw [triple_count h.names]; simp),(triple_bits h.names _ _ _).2.2⟩
-  · subst v
-    exact h.heavy_q hu huv hs b
-
-theorem indirect (ht : FullChange [i,j,k] t) (ht' : Binary q (bit k) t)
-    (hd : Distinguishes i j q) (hu : early i j k q u) (hv : early i j k q v)
-    (huv : u ≠ v) (hv0 : v ≠ zero) (ha : Binary t u w)
-    (hb : Binary w v (atMostOne [i,j,k])) (hn : ¬ Unary w (atMostOne [i,j,k])) : False := by
-  have hs : SeparatesMajority i j k q u v :=
-    fun _ _ h1 h2 h3 h4 => hb.agree (ha.agree (ht'.agree h1 h2) h3) h4
-  obtain ⟨a,h1,b,h2,he,hne⟩ := h.collisions hu hv hd hs huv hv0
-  have hw : w (unitAt a) = w (unitAt b) := ha.agree (ht.same h.names h1 h2) he
-  apply hne
-  exact binary_uniform hb hn (h.heavy_values hu hv hs huv hv0)
-    (atMostOne_light (by simp [unit_weight h.names h1]))
-    (atMostOne_light (by simp [unit_weight h.names h2])) hw
+theorem heavy_values (hv : early i j k q v) (hv0 : v ≠ zero)
+    (hq : v = q → ∀ t, ∃ z, atMostOne [i,j,k] z = false ∧ q z = t)
+    (t : Bool) : ∃ z, atMostOne [i,j,k] z = false ∧ v z = t := by
+  rcases (early_options hv).resolve_left hv0 with rfl|rfl|rfl|rfl
+  · exact ⟨triple i j k t true true,atMostOne_heavy (by
+      rw [triple_count h.names]; simp), (triple_bits h.names _ _ _).1⟩
+  · exact ⟨triple i j k true t true,atMostOne_heavy (by
+      rw [triple_count h.names]; simp), (triple_bits h.names _ _ _).2.1⟩
+  · exact ⟨triple i j k true true t,atMostOne_heavy (by
+      rw [triple_count h.names]; simp), (triple_bits h.names _ _ _).2.2⟩
+  · exact hq rfl t
 
 end FirstGate
 end Mod4B2

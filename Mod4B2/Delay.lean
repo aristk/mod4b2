@@ -113,18 +113,6 @@ theorem merge_parities {p q : Bool} (h : Minimum S f (g::(A ++ b::B)))
   simp only [List.length_append,List.length_cons,List.length_nil] at hm
   omega
 
-theorem Gate.Parity.other_given (hg : g.Parity) (hu : g.Reads u) :
-    ∃ w p, g.Reads w ∧ (∀ z, g.out z = ((u z ^^ w z) ^^ p)) ∧
-        ∀ v, g.Reads v → v = u ∨ v = w := by
-  obtain ⟨w,p,hw,he,hp⟩ := hg.other hu
-  refine ⟨w,p,hw,hp,?_⟩
-  intro v hv
-  rcases he with ⟨e1,e2⟩ | ⟨e1,e2⟩ <;> rcases hv with a | a
-  · exact .inl (a.symm.trans e1)
-  · exact .inr (a.symm.trans e2)
-  · exact .inr (a.symm.trans e1)
-  · exact .inl (a.symm.trans e2)
-
 theorem side_fresh (h : Minimum S f (g::C)) (hx : S x)
     (hp : Free S (fun z => x z ^^ y z)) {p : Bool}
     (he : ∀ z, g.out z = ((x z ^^ w z) ^^ p)) : w ≠ x ∧ w ≠ y := by
@@ -139,19 +127,13 @@ theorem Late.no_private (h : Late x y S f (g::(A ++ b::B)))
     (hxy : Free S (fun z => x z ^^ y z)) (hr : g.Reads x) (hpar : g.Parity)
     (ha : Avoids A g.out) (hb : Avoids B g.out) (ho : ¬ Unary g.out f)
     (hread : b.Reads g.out) (hpb : b.Parity) : False := by
-  obtain ⟨w,p,hw,he,_⟩ := hpar.other_given hr
-  have hw0 := hm.legal.1.mem hw
+  obtain ⟨w,hw0,hw,_⟩ := hm.other_side hr
+  obtain ⟨p,he⟩ := hw.parity hpar
   obtain ⟨h1,h2⟩ := side_fresh hm hx hxy he
-  obtain ⟨u,q,hu,hu',hcases⟩ := hpb.other_given hread
-  have hm' := hm.rest.tail
-  have hdistinct : u ≠ g.out := by
-    intro e
-    have hl := hcases _ (.inl rfl)
-    have ht := hcases _ (.inr rfl)
-    rw [e] at hl ht
-    exact hm'.distinct ((hl.elim id id).trans (ht.elim id id).symm)
+  obtain ⟨u,hu,ht,hdistinct⟩ := hm.rest.tail.other_side hread
+  obtain ⟨q,hu'⟩ := ht.parity hpb
   have hu0 : reach S A u := by
-    rcases hm'.legal.1.mem hu with (h0 | e) | h0
+    rcases hu with (h0 | e) | h0
     · exact .inl h0
     · exact False.elim (hdistinct e)
     · exact .inr h0
@@ -177,19 +159,16 @@ theorem Late.no_private (h : Late x y S f (g::(A ++ b::B)))
     simp [Mark,Gate.Reads,first,h1,h2,hu1,hu2]
   have hlast : ¬ Mark x y b := by
     rintro (hr'|hr')
-    · rcases hcases _ hr' with eq | eq
+    · rcases ht.cases hr' with eq | eq
       · exact hm.fresh (Free.of_mem (eq ▸ hx))
       · exact hu1 eq.symm
-    · rcases hcases _ hr' with eq | eq
+    · rcases ht.cases hr' with eq | eq
       · exact hm.fresh (Free.of_mem (eq ▸ hy))
       · exact hu2 eq.symm
   exact Nat.not_le_of_lt (earlier (.inl hr) hfirst hlast A B last) hl
 
 def Fork (C : Program) (w : Signal) : Prop :=
   ∃ a ∈ C, ∃ b ∈ C, a ≠ b ∧ a.Reads w ∧ b.Reads w
-
-def Sole (C : Program) (w : Signal) (a : Gate) : Prop :=
-  ∀ b ∈ C, b.Reads w → b = a
 
 theorem Late.terminal (h : Late x y S f (g::C)) (hm : Minimum S f (g::C)) (hx : S x)
     (hy : S y) (hxy : Free S (fun z => x z ^^ y z)) (hr : g.Reads x)

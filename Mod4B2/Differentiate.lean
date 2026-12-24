@@ -30,15 +30,10 @@ theorem Minimum.before_path (h : Minimum (put S u) f (g::C)) (hn : ¬ g.Reads u)
 theorem Minimum.along_path (h : Minimum (put S u) f (g::C)) (hr : g.Reads u)
     (ha : Avoids C u) :
     (∃ v, S v ∧ Binary u v g.out) ∧ Minimum (put S g.out) f C := by
-  obtain ⟨v,hv,he,_⟩ := hr.other_input
-  have hn : v ≠ u := by
-    intro e
-    subst v
-    obtain ⟨o,ho⟩ := he
-    exact h.fresh ⟨u,.inr rfl,fun x => o x x,ho⟩
+  obtain ⟨v,hv,he,hn⟩ := h.other_side hr
   have ht := h.rest
   rw [put_commute] at ht
-  exact ⟨⟨v,(h.legal.1.mem hv).resolve_right hn,he⟩,
+  exact ⟨⟨v,hv.resolve_right hn,he.binary⟩,
     ht.toComputes.drop ha (h.not_unary (.inr rfl)),
     fun D hD => ht.optimal D (hD.mono (fun _ hw => .inl hw))⟩
 

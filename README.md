@@ -1,6 +1,6 @@
 # The exact circuit size of modulo-four predicates
 
-**Arist Kojevnikov** · [Preprint](mod4b2.pdf) · [LaTeX source](mod4b2.tex) · [Lean theorems](Mod4B2/MainTheorem.lean) · [Verification](https://github.com/aristk/mod4b2/actions/workflows/lean.yml)
+**Arist Kojevnikov** · [Preprint v0.1.0](mod4b2.pdf) · [LaTeX source](mod4b2.tex) · [Lean theorems](Mod4B2/MainTheorem.lean) · [Verification](https://github.com/aristk/mod4b2/actions/workflows/lean.yml)
 
 Let $C(n,r)$ be the minimum number of gates needed to recognize $n$-bit words of Hamming weight congruent to $r$ modulo four. Each gate computes an arbitrary Boolean function of two inputs over the full binary basis $B_2$. Fan-out, constants and negations are free.
 
@@ -62,13 +62,15 @@ The two arguments are $n$ and $r$. Each `g` line is one gate in [algebraic norma
 | Preprint | Lean entry points |
 | --- | --- |
 | Circuit model | [Concrete gates and wire addresses](Mod4B2/Network.lean), [semantic circuits](Mod4B2/Circuits.lean) |
-| §2. Two more inputs for five gates | [Carry identity](Mod4B2/Encoding.lean), [counter](Mod4B2/Counter.lean), [constructor](Mod4B2/UpperBound.lean) |
-| §3. Eliminating three or five gates | [Reassociation of XOR gates](Mod4B2/Delay.lean), [`Minimum.descend`](Mod4B2/Elimination.lean) |
-| §4. A path for Boolean differentiation | [`private_path`](Mod4B2/Path.lean), [chain rule](Mod4B2/Derivative.lean), [derivative circuit](Mod4B2/Differentiate.lean) |
-| §5. Three-input circuits and sensitivity | [Three residual functions](Mod4B2/Three.lean), [joint lower bound](Mod4B2/Majority.lean), [sharpness](Mod4B2/Sharpness.lean), [`one_hot_four`](Mod4B2/OneHot.lean) |
+| §2. Two more inputs for five gates | [Adding equal and opposite bits](Mod4B2/Encoding.lean), [counter](Mod4B2/Counter.lean), [constructor](Mod4B2/UpperBound.lean) |
+| §3. Eliminating three or five gates | [Counting marked gates](Mod4B2/Single.lean), [delaying a repeated read](Mod4B2/Delay.lean), [the common reader](Mod4B2/Common.lean), [descent](Mod4B2/Elimination.lean) |
+| §4. A path for Boolean differentiation | [Counting extra reads](Mod4B2/Frontier.lean), [first branching signals](Mod4B2/Path.lean), [chain rule](Mod4B2/Derivative.lean), [derivative circuit](Mod4B2/Differentiate.lean), [four-input lower bound](Mod4B2/OneHot.lean) |
+| §5. Three-input circuits and sensitivity | [Three restrictions and the two reads of a repeated input](Mod4B2/Three.lean), [sensitivity](Mod4B2/Sensitivity.lean), [joint lower bound](Mod4B2/Majority.lean), [sharpness](Mod4B2/Sharpness.lean) |
 | §6. Completing the lower bound | [Small cases](Mod4B2/Small.lean), [induction](Mod4B2/LowerBound.lean), [exact size and optimality](Mod4B2/MainTheorem.lean) |
 
-The critical case is $C(4,1)\ge7$. Differentiating along a unique path gives the complement of three-bit majority, which costs four gates. If the path contains just one XOR, the derivative circuit also supplies a wire that changes at every unit vector relative to the origin. Computing both requires five gates. Parity realizes the extra wire at that cost.
+The critical case is $C(4,1)\ge7$. Six gates leave room for only three extra reads. The XOR and NOR restrictions prevent two input paths from meeting before either branches, so one input has a unique path to the output. Differentiating along it gives the complement of three-bit majority, which costs four gates. If the path contains just one XOR, the derivative circuit also supplies a wire that changes at every unit vector relative to the origin. Computing both requires five gates. Parity realizes the extra wire at that cost.
+
+The proof adapts the analysis of XOR chains from the [English preprint by Kojevnikov, Kulikov and Yaroslavtsev](https://www.pdmi.ras.ru/preprint/2008/08-18.html) and the counting and restriction arguments from [Knuth's conjecture on the gate complexity of MOD 3](https://doi.org/10.5281/zenodo.25577356).
 
 ## Preprint and citation
 

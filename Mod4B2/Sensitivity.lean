@@ -58,87 +58,50 @@ theorem atMostOne_heavy {x : Input} (hx : 2 ≤ s.countP x) : atMostOne s x = fa
   · have := (atMostOne_iff _ _).mp h
     omega
 
-/-- If the final gate sees a fully sensitive signal on one side,
-the other side must be fully sensitive as well. Otherwise a single
-predecessor already computes one of the two four-gate predicates. -/
+/-- No earlier signal can separate the unit vectors from the heavy points.
+Its value at zero would make it compute either exactly one or at most one. -/
+theorem Legal.overlap (hc : Legal (inputs s) C) (hu : reach (inputs s) C u)
+    (hs : s.Nodup) (hl : s.length = 3) (hn : C.length < 4) :
+    ∃ x y, s.countP x = 1 ∧ 2 ≤ s.countP y ∧ u x = u y := by
+  apply Classical.byContradiction
+  intro h
+  obtain ⟨a,ha⟩ := realize_count hs (k := 1) (by omega)
+  obtain ⟨b,hb⟩ := realize_count hs (k := 2) (by omega)
+  have different (x y) (hx : s.countP x = 1) (hy : 2 ≤ s.countP y) : u x ≠ u y :=
+    fun e => h ⟨x,y,hx,hy,e⟩
+  apply Nat.not_le_of_lt hn
+  apply four_gates (h := decide (u blank = u a)) hs hl
+  refine ⟨hc,u,hu,fun t => decide (t = u a),?_⟩
+  intro x
+  by_cases h0 : s.countP x = 0
+  · simp [lowWeight,h0,hc.at_blank hu x h0]
+  by_cases h1 : s.countP x = 1
+  · have he := bool_eq_of_ne (different x b h1 (Nat.le_of_eq hb.symm)) (different a b ha (Nat.le_of_eq hb.symm))
+    simp [lowWeight,h1,he]
+  · have he := Ne.symm (different a x ha (by omega))
+    simp [lowWeight,h0,h1,he]
+
+/-- If one input of the last gate changes on all units, so does the other. -/
 theorem other_changes (hb : Binary u v (atMostOne s)) (hc : Legal (inputs s) C)
     (hu : reach (inputs s) C u) (hv : reach (inputs s) C v)
     (hs : s.Nodup) (hl : s.length = 3) (hn : C.length < 4)
     (hf : FullChange s u) : FullChange s v := by
+  obtain ⟨x,y,hx,hy,eu⟩ := hc.overlap hu hs hl hn
+  obtain ⟨a,b,ha,hb',ev⟩ := hc.overlap hv hs hl hn
   obtain ⟨o,ho⟩ := hb
-  intro x hx ex
-  have ux := hf _ hx
+  intro z hz ez
   have h0 := (ho blank).symm.trans (atMostOne_light (by simp))
-  have h1 := (ho x).symm.trans (atMostOne_light (by omega))
-  rw [ex] at h1
-  have ha : ∀ a, o a (v blank) = true := bool_both ux h1 h0
-  have heavy : ∀ y, 2 ≤ s.countP y → v y ≠ v blank := by
-    intro y hy he
-    have := atMostOne_heavy hy
-    rw [ho,he,ha] at this
+  have hz' := (ho z).symm.trans (atMostOne_light (by omega))
+  rw [ez] at hz'
+  have row : ∀ t, o t (v blank) = true := bool_both (hf z hz) hz' h0
+  have heavy (w) (hw : 2 ≤ s.countP w) : v w ≠ v blank := by
+    intro e
+    have := atMostOne_heavy hw
+    rw [ho,e,row] at this
     contradiction
-  by_cases hv1 : ∀ y, s.countP y = 1 → v y = v blank
-  · have hd : Computes (inputs s) C (lowWeight s true) := by
-      refine ⟨hc,v,hv,fun b => decide (b = v blank),?_⟩
-      intro y
-      change atMostOne s y = _
-      apply Bool.eq_iff_iff.mpr
-      rw [atMostOne_iff,decide_eq_true_eq]
-      constructor
-      · intro hh
-        rcases Nat.eq_zero_or_pos (s.countP y) with hy|hy
-        · exact hc.at_blank hv _ hy
-        · exact hv1 _ (by omega)
-      · exact fun e => Nat.le_of_not_gt fun hy => heavy y hy e
-    exact Nat.not_le_of_lt hn (four_gates hs hl hd)
-  have he : ∃ y, s.countP y = 1 ∧ v y ≠ v blank := by
-    apply Classical.byContradiction
-    intro hno
-    exact hv1 fun y hy => Classical.byContradiction fun e => hno ⟨y,hy,e⟩
-  obtain ⟨y,hy,ey⟩ := he
-  have uy := bool_eq_of_ne (hf y hy) ux
-  have ht := (ho y).symm.trans (atMostOne_light (by omega))
-  rw [uy] at ht
-  have hrow : ∀ b, o (u x) b = true := bool_both ey ht h1
-  have hd : Computes (inputs s) C (lowWeight s false) := by
-    refine ⟨hc,u,hu,fun a => decide (a = u x),?_⟩
-    intro z
-    apply Bool.eq_iff_iff.mpr
-    simp only [lowWeight,Bool.false_and,Bool.or_false,decide_eq_true_eq]
-    constructor
-    · exact fun hz => bool_eq_of_ne (hf _ hz) ux
-    · intro hz
-      have hh := ho z
-      rw [hz,hrow] at hh
-      have hw := (atMostOne_iff _ _).mp hh
-      have hne : s.countP z ≠ 0 := fun hzero => ux (hz.symm.trans (hc.at_blank hu _ hzero))
-      omega
-  exact Nat.not_le_of_lt hn (four_gates hs hl hd)
-
-/-- If the second operand takes both values on rejected rows,
-two accepted rows with the same first operand must also agree on
-the second. Otherwise the second operand would be redundant. -/
-theorem binary_uniform (hb : Binary u v f) (hn : ¬ Unary u f)
-    (hh : ∀ b, ∃ z, f z = false ∧ v z = b) {x y : Input}
-    (hx : f x = true) (hy : f y = true) (he : u x = u y) : v x = v y := by
-  obtain ⟨o,ho⟩ := hb
-  apply Classical.byContradiction
-  intro hv
-  rw [ho] at hx hy
-  rw [← he] at hy
-  have ha : ∀ b, o (u x) b = true := bool_both hv hx hy
-  apply hn
-  refine ⟨fun a => decide (a = u x),fun z => ?_⟩
-  apply Bool.eq_iff_iff.mpr
-  rw [decide_eq_true_eq,ho]
-  constructor
-  · intro h
-    obtain ⟨w,hw,hw'⟩ := hh (v z)
-    rw [ho,hw'] at hw
-    have hu : u z ≠ u w := fun e => Bool.noConfusion (h.symm.trans ((congrArg (fun a =>
-      o a (v z)) e).trans hw))
-    exact bool_eq_of_ne hu (fun e => by rw [← e,ha] at hw; contradiction)
-  · intro h
-    rw [h,ha]
+  have same := bool_eq_of_ne (hf a ha) (hf x hx)
+  have eq := atMostOne_light (s := s) (x := a) (by omega)
+  rw [ho,same,eu,ev,bool_eq_of_ne (heavy b hb') (heavy y hy),← ho,atMostOne_heavy hy] at eq
+  contradiction
 
 end Mod4B2

@@ -40,8 +40,9 @@ theorem minority_three_correct (i j k : Nat) :
   funext x
   rw [minority_high rfl]
   simp only [minorityThree,Circuit.eval,value_top,value_earlier,value_input,bit,
-    count_cons,List.countP_nil,Nat.zero_add,high_bit,parity_bit,(single (x k)).1,
-    (single (x k)).2,Bool.false_xor,carry]
+    count_cons,List.countP_nil,Nat.zero_add,pair_high,(single (x k)).1,
+    (single (x k)).2,Bool.false_xor]
+  cases x i ^^ x j <;> simp
 
 theorem minority_size (hs : s.Nodup) (hl : s.length = 3) :
     Cost (inputs s) (atMostOne s) n ↔ 4 ≤ n := by

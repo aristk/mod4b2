@@ -49,27 +49,24 @@ theorem two (m : Nat) (x y : Bool) :
     parity (m+y.toNat+x.toNat) = (parity m ^^ (x ^^ y)) := by
   rw [parity_bit,parity_bit,Bool.xor_assoc,Bool.xor_comm y]
 
-/-- The carry from three bits, written using two parities. -/
-theorem carry (p x y : Bool) :
-    ((p && y) ^^ ((p ^^ y) && x)) = (x ^^ ((x ^^ y) && (x ^^ p))) := by
-  simp only [Bool.and_xor_distrib_left,Bool.and_xor_distrib_right,Bool.and_self]
-  rw [← Bool.xor_assoc x,← Bool.xor_assoc x,Bool.xor_self,Bool.false_xor]
-  simp only [Bool.and_comm,Bool.xor_assoc,Bool.xor_comm,Bool.xor_left_comm]
-
-theorem correction_eq (e a u : Bool) :
-    correction e a u = ((u ^^ (a && u)) ^^ (!e && a)) := by
-  cases a <;> simp [correction]
-
-theorem change_flag (e p a : Bool) :
-    (!e && (p ^^ a)) = ((e && p) ^^ (p ^^ (!e && a))) := by
-  cases e <;> simp
+/-- Equal inputs add 2x. Opposite inputs add one. -/
+theorem pair_high (m : Nat) (x y : Bool) :
+    high (m+y.toNat+x.toNat) = (high m ^^ (if x ^^ y then parity m else x)) := by
+  by_cases he : x = y
+  · subst y
+    cases x
+    · simp
+    · have h : (m+1+1)/2 = m/2+1 := by omega
+      simp [high,h,parity_succ]
+  · have h := Bool.eq_not_of_ne he
+    rw [h,Nat.add_assoc,bit_complement_sum,high_succ]
+    simp
 
 theorem two_high (m : Nat) (x y : Bool) (e : Bool) :
     upper (m+y.toNat+x.toNat) (!e) =
       (upper m e ^^ correction e (x ^^ y) (x ^^ parity m)) := by
-  rw [upper,two,high_bit,high_bit,parity_bit,upper,Bool.xor_assoc (high m),carry,
-    change_flag,correction_eq]
-  simp only [Bool.xor_assoc,Bool.xor_comm,Bool.xor_left_comm]
+  rw [upper,two,pair_high,upper]
+  cases x ^^ y <;> cases e <;> simp [correction,Bool.xor_comm,Bool.xor_left_comm]
 
 theorem single (z : Bool) : parity z.toNat = z ∧ high z.toNat = false := by
   cases z <;> exact ⟨rfl,rfl⟩

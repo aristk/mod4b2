@@ -105,47 +105,31 @@ theorem at_t : Minimum (before s q P) (test s r) (t::R) := h.best.rest.tail
 theorem prefix_legal : Legal (put (inputs s) q.out) P :=
   (legal_append.mp h.best.legal.2).1
 
-theorem eval_q : ∃ p, ∀ x, q.out x = ((x i ^^ x j) ^^ p) := by
-  obtain ⟨w,p,_,he,hcases⟩ := h.parQ.other_given h.qi
-  have hw := (hcases _ h.qj).resolve_left h.bits_ne.symm
-  subst w
-  exact ⟨p,he⟩
+theorem eval_q : ∃ p, ∀ x, q.out x = ((x i ^^ x j) ^^ p) :=
+  (Takes.two h.qi h.qj h.bits_ne).parity h.parQ
 
 theorem free_pair : Free (before s q P) (fun x => bit i x ^^ bit j x) := by
   obtain ⟨p,hp⟩ := h.eval_q
   exact ⟨q.out,.inl (.inr rfl),fun b => b ^^ p,fun x => by
     simp only [hp,bit,xor_cancel]⟩
 
-theorem side : ∃ w p, before s q P w ∧ w ≠ bit i ∧ w ≠ bit j ∧ w ≠ q.out ∧
-    ∀ x, t.out x = ((x i ^^ w x) ^^ p) := by
-  obtain ⟨w,p,hw,he,_⟩ := h.parT.other_given h.ti
-  have hv := h.at_t.legal.1.mem hw
-  have hi : before s q P (bit i) := .inl (.inl (bit_mem h.first))
-  obtain ⟨h1,h2⟩ := side_fresh h.at_t hi h.free_pair he
-  refine ⟨w,p,hv,h1,h2,?_,he⟩
-  intro e
-  subst w
-  obtain ⟨d,hd⟩ := h.eval_q
-  apply h.at_t.fresh
-  refine ⟨bit j,.inl (.inl (bit_mem h.second)),fun z => ((z ^^ d) ^^ p),?_⟩
-  intro x
-  rw [he,hd]
-  simp only [bit]
-  rw [← Bool.xor_assoc (x i),xor_cancel_left]
-
 theorem no_q : ¬ t.Reads q.out := by
   intro hr
-  obtain ⟨w,p,_,he,hcases⟩ := h.parT.other_given h.ti
-  rcases hcases _ hr with e | e
-  · exact h.best.fresh (Free.of_mem (e.symm ▸ bit_mem h.first))
+  have ne : bit i ≠ q.out := fun e => h.best.fresh (Free.of_mem (e ▸ bit_mem h.first))
+  obtain ⟨p,he⟩ := (Takes.two h.ti hr ne).parity h.parT
   obtain ⟨a,ha⟩ := h.eval_q
-  subst w
   apply h.at_t.fresh
   refine ⟨bit j,.inl (.inl (bit_mem h.second)),fun z => ((z ^^ a) ^^ p),?_⟩
   intro x
-  rw [he,ha]
-  simp only [bit]
-  rw [← Bool.xor_assoc (x i),xor_cancel_left]
+  rw [he,ha,bit,bit,← Bool.xor_assoc (x i),xor_cancel_left]
+
+theorem side : ∃ w p, before s q P w ∧ w ≠ bit i ∧ w ≠ bit j ∧ w ≠ q.out ∧
+    ∀ x, t.out x = ((x i ^^ w x) ^^ p) := by
+  obtain ⟨w,hv,ht,_⟩ := h.at_t.other_side h.ti
+  obtain ⟨p,he⟩ := ht.parity h.parT
+  have hi : before s q P (bit i) := .inl (.inl (bit_mem h.first))
+  obtain ⟨h1,h2⟩ := side_fresh h.at_t hi h.free_pair he
+  exact ⟨w,p,hv,h1,h2,fun e => h.no_q (e ▸ ht.right),he⟩
 
 end PairCase
 end Mod4B2

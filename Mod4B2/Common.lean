@@ -7,41 +7,10 @@ namespace Mod4B2
 /-!
 # Two signals with just one common reader
 
-If flipping both arguments of a binary gate always flips its output,
-the gate is unary. Otherwise some diagonal is monochromatic. We use
-that diagonal to vary the repeated primary input invisibly.
+On a face where the target is XOR, flipping the repeated input
+flips both Q and T. A parity reader hides every such flip. For an
+AND reader choose a diagonal on which each endpoint is blocked.
 -/
-
-theorem opposite_corners (o : Op) :
-    (∃ a b, o a b = o (!a) (!b)) ∨
-    (∀ a b, o a b = o a false) ∨ (∀ a b, o a b = o false b) := by
-  by_cases h : o false false = o true true
-  · exact .inl ⟨false,false,h⟩
-  by_cases h' : o false true = o true false
-  · exact .inl ⟨false,true,h'⟩
-  have row (b : Bool) : o true b = !o false (!b) := by
-    cases b
-    · exact Bool.eq_not_of_ne (Ne.symm h')
-    · exact Bool.eq_not_of_ne (Ne.symm h)
-  right
-  by_cases h0 : o false false = o false true
-  · have flat (b : Bool) : o false b = o false false := by cases b <;> simp [h0]
-    left
-    intro a b
-    cases a <;> simp only [row,flat]
-  · right
-    intro a b
-    cases a
-    · rfl
-    · rw [row,unary_phase h0 (!b),unary_phase h0 b,Bool.xor_not,Bool.not_not]
-
-theorem two_arguments {g : Gate} {u v : Signal} (hn : u ≠ v)
-    (hu : g.Reads u) (hv : g.Reads v) : ∃ o : Op, ∀ z, g.out z = o (u z) (v z) := by
-  rcases hu with rfl | rfl <;> rcases hv with rfl | rfl
-  · contradiction
-  · exact ⟨g.op,fun _ => rfl⟩
-  · exact ⟨fun a b => g.op b a,fun _ => rfl⟩
-  · contradiction
 
 def point (i j : Nat) (z : Input) (x y : Bool) : Input :=
   pair i j (fun _ => x) (fun _ => y) z
@@ -113,15 +82,10 @@ theorem can_set (hno : Avoids P q.out) (z : Input) (c d : Bool) :
     simp only [hp,point,pair_left,pair_right h.ne]
   let x := (d ^^ b) ^^ v
   let y := (c ^^ p) ^^ x
-  have inv : ∀ a f g : Bool, (((a ^^ f) ^^ g) ^^ g ^^ f) = a := by
-    intro a f g
-    rw [xor_cancel,xor_cancel]
-  have flip : ∀ a f g : Bool, ((!a ^^ f) ^^ g) = !((a ^^ f) ^^ g) := by
-    intro a f g
-    rw [Bool.not_xor,Bool.not_xor]
-  have hc : ((x ^^ y) ^^ p) = c := by rw [Bool.xor_comm x]; exact inv c p x
-  exact ⟨x,y,by rw [hq',hc],by rw [hq',flip,hc],
-    by rw [ht]; exact inv d b v,by rw [ht,flip,show ((x ^^ v) ^^ b) = d from inv d b v]⟩
+  have hc : ((x ^^ y) ^^ p) = c := by rw [Bool.xor_comm x]; simp [y]
+  have hd : ((x ^^ v) ^^ b) = d := by simp [x]
+  exact ⟨x,y,by rw [hq',hc],by rw [hq',Bool.not_xor,Bool.not_xor,hc],
+    by rw [ht,hd],by rw [ht,Bool.not_xor,Bool.not_xor,hd]⟩
 
 theorem same_after (hno : Avoids P q.out)
     (hq : Sole R q.out a) (ht : Sole R t.out a) (z : Input) (x y : Bool)
@@ -161,17 +125,22 @@ theorem not_common (ha : a ∈ R) (hq : a.Reads q.out) (ht : a.Reads t.out)
     have hn := (List.nodup_append.mp h.best.rest.nodup).2.2
     exact hn _ hg _ (List.mem_cons_of_mem _ ha) rfl
   have hs' : Sole R q.out a := fun g hg => hs g (List.mem_append_right _ hg)
-  obtain ⟨o,he⟩ := two_arguments h.q_ne_t hq ht
-  rcases opposite_corners o with ⟨c,d,hc⟩ | he' | he'
-  · obtain ⟨z,hz⟩ := h.distinguishes
-    obtain ⟨x,y,h1,h2,h3,h4⟩ := h.can_set hno z c d
+  obtain ⟨z,hz⟩ := h.distinguishes
+  by_cases hp : a.Parity
+  · obtain ⟨_,he⟩ := (Takes.two hq ht h.q_ne_t).parity hp
+    obtain ⟨x,y,h1,h2,h3,h4⟩ := h.can_set hno z false false
     apply hz x y
     apply h.same_after hno hs' hu
-    rw [he,he,h1,h2,h3,h4,hc]
-  · exact h.at_t.rest.new_output ha ⟨q.out,.inl (.inl (.inr rfl)),
-      fun x => o x false,fun z => (he z).trans (he' _ _)⟩
-  · exact h.at_t.rest.new_output ha ⟨t.out,.inr rfl,
-      o false,fun z => (he z).trans (he' _ _)⟩
+    rw [he,he,h1,h2,h3,h4]
+    rfl
+  obtain ⟨c,_,hc⟩ := (h.at_t.rest.kind ha hq).resolve_left hp
+  obtain ⟨d,_,hd⟩ := (h.at_t.rest.kind ha ht).resolve_left hp
+  obtain ⟨_,_,hq',_,ht',_⟩ := h.can_set hno z c d
+  obtain ⟨x,y,h1,_,_,h2⟩ := h.can_set hno z c (!d)
+  rw [Bool.not_not] at h2
+  apply hz x y
+  apply h.same_after hno hs' hu
+  rw [hc _ h1,hd _ h2,← hc _ hq',hd _ ht']
 
 end PairCase
 end Mod4B2
