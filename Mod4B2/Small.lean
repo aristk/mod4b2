@@ -62,9 +62,9 @@ theorem three_lower (h : Minimum (inputs s) (test s r) C) (hs : s.Nodup)
     (hl : s.length = 3) (hr : r < 4) : bound 3 r ≤ C.length := by
   have hw := needs_inputs h hs (by omega) (by omega)
   by_cases he : r = 0 ∨ r = 3
-  · rw [bound,Nat.mod_eq_of_lt hr,if_pos he]
+  · rw [bound,Nat.mod_eq_of_lt hr,ite_eq_left he]
     omega
-  rw [bound,Nat.mod_eq_of_lt hr,if_neg he]
+  rw [bound,Nat.mod_eq_of_lt hr,ite_eq_right he]
   have hr' : r = 1 ∨ r = 2 := by omega
   rcases hr' with rfl|rfl
   · exact one_three h.toComputes hs hl

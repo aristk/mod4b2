@@ -21,7 +21,7 @@ The brackets denote an indicator. For divisibility by four, the extra gate is sa
 
 ## Verify the proof
 
-The project uses Lean 4.32.2 with no external packages. With [Elan](https://github.com/leanprover/elan) installed, run these commands from the repository root.
+The project uses Lean 4.37.1 with no external packages. With [Elan](https://github.com/leanprover/elan) installed, run these commands from the repository root.
 
 ```sh
 lake build --log-level=warning --wfail

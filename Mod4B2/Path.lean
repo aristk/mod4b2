@@ -91,12 +91,12 @@ private theorem different_branches (hs : s.Nodup) (hl : 3 ≤ s.length)
   | cons g C ih =>
     intro he
     by_cases h1 : g.Reads u ∧ Used C u
-    · rw [firstBranch,if_pos h1] at he
+    · rw [firstBranch,ite_eq_left h1] at he
       exact hne' (branch_old hm hu.mem he.symm).symm
     by_cases h2 : g.Reads v ∧ Used C v
-    · have ev : firstBranch v (g::C) = v := by rw [firstBranch,if_pos h2]
+    · have ev : firstBranch v (g::C) = v := by rw [firstBranch,ite_eq_left h2]
       exact hne' (branch_old hm hv.mem (he.trans ev))
-    rw [firstBranch,if_neg h1,firstBranch,if_neg h2] at he
+    rw [firstBranch,ite_eq_right h1,firstBranch,ite_eq_right h2] at he
     apply ih hm.rest (hu.next hm.legal.1 h1) (hv.next hm.legal.1 h2) _ he
     unfold nextWire
     split <;> split

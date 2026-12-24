@@ -96,7 +96,8 @@ theorem fourEqual_correct (i j k l r : Nat) (h : r%4 = 0) :
   apply Bool.eq_iff_iff.mpr
   simp only [fourEqual,Circuit.eval,id,value_top,value_earlier,value_input,bit,
     Bool.and_eq_true_iff,decide_eq_true_eq]
-  exact ⟨fun ⟨a,b,c⟩ => ⟨c,b,a⟩,fun ⟨a,b,c⟩ => ⟨c,b,a⟩⟩
+  exact ⟨fun ⟨a,b,c⟩ => ⟨of_decide_eq_true c,of_decide_eq_true b,of_decide_eq_true a⟩,
+    fun ⟨a,b,c⟩ => ⟨decide_eq_true c,decide_eq_true b,decide_eq_true a⟩⟩
 
 theorem assemble_realizes (i r : Nat) (hl : 2 ≤ s.length)
     (hb : formula (i::s).length r = bound (i::s).length r) :

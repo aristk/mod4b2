@@ -41,9 +41,9 @@ theorem gates_needed {m : Nat} (hl : 2 ≤ m) (r : Nat) :
   unfold formula choose
   by_cases hm : m%2 = 0
   · have hn : (m+1)%4 ≠ 2*r%4 := by omega
-    rw [if_pos hm,if_pos rfl,if_neg hn]
+    rw [ite_eq_left hm,ite_eq_left rfl,ite_eq_right hn]
     omega
-  rw [if_neg hm]
+  rw [ite_eq_right hm]
   have he : high m = !parity r ↔ (m+1)%4 = 2*r%4 := by
     apply Iff.intro
     · intro h
@@ -70,7 +70,7 @@ theorem Counter.readout_value (h : Counter s e C) (i r : Nat) :
   · simp only [readout,↓reduceIte,value_top,value_earlier,value_input,bit,h.low,h.top,
       test,count_cons,finish,matchLow,matchHigh,he]
   have hn : (!e) = !parity r := by rw [Bool.not_eq_not.mp he]
-  simp only [readout,if_neg he,value_top,value_earlier,value_input,bit,h.low,h.top,
+  simp only [readout,ite_eq_right he,value_top,value_earlier,value_input,bit,h.low,h.top,
     test,count_cons,finish,matchLow,matchHigh,convert,hn]
 
 theorem assemble_correct (i : Nat) (s : List Nat) (r : Nat) (hl : 2 ≤ s.length) :

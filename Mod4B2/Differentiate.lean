@@ -58,13 +58,13 @@ theorem Private.compile (h : Private u C) (hm : Minimum (put S u) f C)
     rw [Private] at h
     obtain ⟨ha,hp⟩ := h
     by_cases hr : g.Reads u
-    · rw [nextWire,if_pos hr] at hp
+    · rw [nextWire,ite_eq_left hr] at hp
       obtain ⟨⟨v,hv,hg⟩,hm'⟩ := hm.along_path hr (ha hr)
       obtain ⟨D,j,l,hD,ht',hn⟩ := ht.gate hg (hs v hv) (he v hv)
       obtain ⟨E,p,q,hE,ht'',hn'⟩ := ih hp hm' hs (he.mono (fun _ hw => .inl hw)) ht'
       exact ⟨D++E,p,q,legal_append.mpr ⟨hD,hE⟩,by rw [reach_append]; exact ht'',by
         rw [List.length_append,List.length_cons]; omega⟩
-    · rw [nextWire,if_neg hr] at hp
+    · rw [nextWire,ite_eq_right hr] at hp
       obtain ⟨hg,hm'⟩ := hm.before_path hr
       have hs' : ∀ v, put S g.out v → Blind i v := by
         rintro v (hv|rfl)

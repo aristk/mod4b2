@@ -61,14 +61,14 @@ private theorem distance_extra (x y : Signal) (A B D : Program) (hl : D.length =
   | nil => simp [Nat.add_comm]
   | cons a A ih =>
     simp only [List.cons_append,distance,List.length_append,List.length_cons,hl]
-    by_cases h : Mark x y a <;> simp only [h, if_true, if_false] <;> omega
+    by_cases h : Mark x y a <;> simp only [h, ite_true, ite_false] <;> omega
 
 theorem earlier (hg : Mark x y g) (ha : ¬ Mark x y a) (hn : ¬ Mark x y b) (A B) (k : Gate) :
     distance x y (A ++ a::k::B) < distance x y (g::(A ++ b::B)) := by
   have h := distance_extra x y A (b::B) (a::k::B) rfl
-  rw [distance,hg |> if_pos]
-  simp only [distance,ha,hn,if_false,List.length_cons,List.length_append] at h ⊢
-  by_cases hk : Mark x y k <;> simp only [hk,if_true,if_false] at h <;> omega
+  rw [distance,hg |> ite_eq_left]
+  simp only [distance,ha,hn,ite_false,List.length_cons,List.length_append] at h ⊢
+  by_cases hk : Mark x y k <;> simp only [hk,ite_true,ite_false] at h <;> omega
 
 theorem private_use (h : Computes S (g::(A ++ b::B)) f)
     (ha : Avoids A g.out) (hb : Avoids B g.out) (ho : ¬ Unary g.out f)

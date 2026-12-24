@@ -305,7 +305,7 @@ The two-input step preserves $n-2r$. In the one-input step the floor term drops 
 \end{proof}
 
 \step{Formalization}
-The \href{https://github.com/aristk/mod4b2}{Lean 4.32.2 proof} uses only the standard toolchain. The function \texttt{build n r} in \texttt{MainTheorem.lean} calls \texttt{construct (List.range n) r} from \texttt{UpperBound.lean}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. In Section~\ref{sec:four}, \texttt{Minimum.extra\_reads} yields~\eqref{eq:extra} and \texttt{private\_path} gives the path used in \texttt{one\_hot\_four}. Section~\ref{sec:three} corresponds to \texttt{four\_gates} and \texttt{joint\_size}, and Section~\ref{sec:finish} to \texttt{lower\_bound}.
+The \href{https://github.com/aristk/mod4b2}{Lean 4.37.1 proof} uses only the standard toolchain. The function \texttt{build n r} in \texttt{MainTheorem.lean} calls \texttt{construct (List.range n) r} from \texttt{UpperBound.lean}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. In Section~\ref{sec:four}, \texttt{Minimum.extra\_reads} yields~\eqref{eq:extra} and \texttt{private\_path} gives the path used in \texttt{one\_hot\_four}. Section~\ref{sec:three} corresponds to \texttt{four\_gates} and \texttt{joint\_size}, and Section~\ref{sec:finish} to \texttt{lower\_bound}.
 
 \begin{thebibliography}{9}\small
 \bibitem{Stockmeyer}

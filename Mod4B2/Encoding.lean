@@ -103,7 +103,7 @@ theorem finish (m r : Nat) (z : Bool) :
   simp only [decide_eq_true_eq,Bool.and_eq_true_iff,bits_determine,parity_bit,high_bit,upper]
   by_cases he : (parity m ^^ z) = parity r
   · rw [← he]
-    cases parity m <;> simp
+    rcases Bool.eq_false_or_eq_true (parity m) with hp | hp <;> simp [hp]
   simp [he]
 
 end Encoding
