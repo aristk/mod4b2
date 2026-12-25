@@ -96,57 +96,62 @@ The \href{https://github.com/aristk/mod4b2}{Lean formalization} includes an exec
 
 \newpage
 \sect{Two more inputs for five gates}\label{sec:upper}
-Write the weight of the processed inputs as $p+2h$ modulo four. We keep the parity $p$ and one of two encodings of the high bit,
-\[
-      L_0=h,\qquad L_1=h\xor p .
-\]
-Write $L_e$ for the chosen encoding. The index $e$ is fixed when designing the circuit. Products of bits denote conjunctions.
+Set aside the last bit $z$. For the first $n-1$ bits (the \emph{prefix}), track the running weight $p+2h$ modulo four. Store the parity $p$ and one encoding $L_e$ of $h$, either $L_0=h$ or $L_1=h\xor p$. One \XOR{} with $p$ switches encodings. Products denote conjunctions.
 
-\step{Initialization}
-For two inputs $x,y$ compute $p=x\xor y$ and either $L_0=xy$ or $L_1=x\lor y$. Either choice costs two gates. For three inputs $x,y,z$ take
+\step{Which encoding does the final test need?}
+Write $r=b+2d$ with $b,d$ bits. We need $p\xor z=b$. For even $r$ this forces $z=p$, so the carry is $p$ and the new high bit is $h\xor p=L_1$. For odd $r$ the bits differ, so there is no carry and the high bit stays $h=L_0$. Thus the test is
 \[
-        p=(x\xor y)\xor z,\qquad L_1=(x\xor y)\lor(x\xor z).
+       \iv{p\xor z=b}\ \land\ \iv{L_{1\xor b}=d}.
 \]
-Here $L_1$ detects weights one and two, when the bits are not all equal. Sharing $x\xor y$ gives four gates.
+The test uses one \XOR{} and one \AND{}, plus one \XOR{} with $p$ if $e\ne1\xor b$.
 
-\step{Update}
-For the next pair $x,y$ spend three gates on
+\step{Adding a pair}
+For the next pair $x,y$, write the new residue as $p'+2h'$. Three gates compute
 \[
         a=x\xor y,\qquad u=x\xor p,\qquad p'=p\xor a .
 \]
-Switch encodings after each pair. The two possible updates are
+Two more gates update the high bit and switch its encoding according to
 \begin{equation}\label{eq:update}
        L'_0=L_1\xor(\bar a\,u)
        \qquad\text{or}\qquad
        L'_1=L_0\xor(a\lor u).
 \end{equation}
-If $x=y$, the pair adds $2x$, so $h'=h\xor x$ and $p'=p$. Both updates then add $u$ by \XOR{}. If $x\ne y$, the pair adds one, so $h'=h\xor p$ and $p'=\bar p$. Thus $L'_0=L_1$ and $L'_1=\overline{L_0}$, as claimed.
-
-Either update in~\eqref{eq:update} costs two more gates. This gives the following prefix costs.
+The pair determines the row. At design time we choose the column for the stored encoding.
 \begin{center}
-\begin{tabular}{@{}lll@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}
 \toprule
-Length & Available encoding & Gates\\
+Pair & $x+y$ & $p'$ & $h'$ & From $L_1$ & From $L_0$\\
 \midrule
-$2j$ \quad $(j\ge1)$ & either $e$ & $2+5(j-1)=5j-3$\\
-$2j+1$ \quad $(j\ge1)$ & $e=j\bmod 2$ & $4+5(j-1)=5j-1$\\
+$x=y$ \quad $(a=0)$ & $2x$ & $p$ & $h\xor x$ & $L'_0=L_1\xor u$ & $L'_1=L_0\xor u$\\
+$x\ne y$ \quad $(a=1)$ & $1$ & $\bar p$ & $h\xor p$ & $L'_0=L_1$ & $L'_1=\overline{L_0}$\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{center}
+When $a=0$, both corrections in~\eqref{eq:update} equal $u=x\xor p$. The term $x$ updates $h$ and the term $p$ switches encodings. When $a=1$, the corrections are $0$ and $1$, respectively.
 
-\step{Final input}
-Leave the last bit $z$ aside and write $r=b+2d$, with $b,d$ bits. We need $p\xor z=b$. Under this condition the carry $pz$ equals $(1\xor b)p$, so the test is
-\[
-       \iv{p\xor z=b}\ \land\ \iv{L_{1\xor b}=d}.
-\]
-It costs two gates, one for parity and one for the conjunction, plus one \XOR{} with $p$ if the encoding needs to change.
+\step{How to start}
+\emph{Even prefix length.} Start with $x,y$. Since $x+y=(x\xor y)+2xy$, one gate gives $p=x\xor y$ and a second gives either $L_0=xy$ or $L_1=xy\xor(x\xor y)=x\lor y$. With an even number of pairs left, start in the desired final encoding. With an odd number, start in the other one.
 
-For $n=2k+1\ge3$ we can choose the desired encoding, paying $5k-3+2=5k-1$. For $n=2k\ge4$ the prefix ends with $e=(k-1)\bmod 2$. The total is
+\noindent\emph{Odd prefix length.} Start with one bit $t$, so $p=t$ and $h=0$. Both $L_0=0$ and $L_1=t$ are free. Choose $L_0=0$ to save the last \XOR{} in~\eqref{eq:update}. The first pair then costs four gates, computing $a=x\xor y$, $u=x\xor t$, $p'=t\xor a$ and $L'_1=a\lor u$.
+\begin{center}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
+\toprule
+Length ($j\ge1$) & Inputs & Final encoding & Gates\\
+\midrule
+$2j$ & Two bits, then $j-1$ pairs & Either & $2+5(j-1)=5j-3$\\
+$2j+1$ & One bit, then $j$ pairs & $L_{j\bmod 2}$ & $4+5(j-1)=5j-1$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+For $n=5$ either encoding costs $2+5=7$ gates, so every test costs $9$. For $n=6$ the prefix follows $L_0\to L_1\to L_0$ in $4+5=9$ gates. Testing $r=1$ costs $9+2=11$ gates. Testing $r=0$ needs one extra \XOR{} to recover $L_1$, for a total of $12$.
+
+\step{Total cost}
+For $n=2k+1\ge3$ either encoding is available, so $5k-3+2=5k-1$ gates suffice. For $n=2k\ge4$ the prefix ends with $e=(k-1)\bmod 2$. We need the extra \XOR{} exactly when $e\ne1\xor b$, or equivalently $k\not\equiv b\pmod 2$. The total is
 \[
       5k-6+2+\iv{k\not\equiv b\pmod 2}
       =5k-3-\iv{n\equiv 2r\pmod 4}.
 \]
-For $F_{4,0}$ compare adjacent bits and conjoin the three answers, using five gates. The functions $F_{3,0}$ and $F_{3,3}$ are conjunctions of three literals. For $n\le2$ the table follows directly from the model.
+For $F_{4,0}$ use three equality tests on adjacent bits and two \AND{} gates. Each of $F_{3,0}$ and $F_{3,3}$ is a conjunction of three literals. The cases $n\le2$ are immediate.
 
 \newpage
 \sect{Eliminating three or five gates}\label{sec:step}
