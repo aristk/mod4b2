@@ -15,7 +15,7 @@ The script takes both files from the same commit at `HEAD` and prints the commit
 
 | File in `dist/` | Purpose |
 | --- | --- |
-| `mod4b2-0.1.0.pdf` | Main preprint, six pages |
+| `mod4b2-0.1.0.pdf` | Main preprint, seven pages |
 | `mod4b2-0.1.0-source.zip` | Lean project and LaTeX source |
 | `SHA256SUMS` | SHA-256 checksums for both files |
 

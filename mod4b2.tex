@@ -155,12 +155,27 @@ For $F_{4,0}$ use three equality tests on adjacent bits and two \AND{} gates. Ea
 
 \newpage
 \sect{Eliminating three or five gates}\label{sec:step}
-A \emph{reader} of a signal is a gate using it. In a minimum circuit every gate contributes to the output, depends on both operands and computes a new signal up to negation. A single exceptional truth-table entry gives an \AND{} up to negations. Each operand then has a \emph{blocking} value that forces the output. Otherwise the ones lie on a diagonal, giving an \XOR{}.
+If a substitution $x=b$ removes $d$ gates from a minimum circuit for $F_{n,r}$, the rest computes $F_{n-1,r-b}$. Hence $C(n,r)\ge d+C(n-1,r-b)$.
 
-\step{Two counting rules}
-If two inputs feed only a single common gate, fixing them gives at most two functions of the remaining inputs. For $n\ge4$ the three restrictions $F_{n-2,r-i}$, $i=0,1,2$, are distinct. Their supports are disjoint and at most one is empty, since weights $0,1,2$ remain possible. Thus at every gate on two primary inputs at least one is read again.
+\step{Gates and minimum circuits}
+Of the 16 Boolean functions of two operands, two are constant and four return an operand or its negation, so they need no gate. Every other gate is an \AND{}, computing $(a\xor\alpha)(b\xor\beta)\xor\gamma$ for constants $\alpha,\beta,\gamma$ (eight functions), or an \XOR{}, computing $a\xor b\xor\gamma$ (two functions). An \AND{} has one exceptional truth-table entry. The value $a=\alpha$ \emph{blocks} it: the output is $\gamma$ for every $b$. The other value lets $b$ through, possibly negated. Thus \textsc{and} is blocked by $0$ and \textsc{or} by $1$. Changing either operand of an \XOR{} changes its output. Negations do not change the type, so we often omit them.
 
-When fixing signals, mark their direct readers~\cite[Chapter~3, \S3]{KCKG}. Each marked gate becomes at most unary and can be bypassed. Suppose two gates are marked and one now outputs a constant. If the target stays nonconstant, this gate has a reader. If that reader is the other marked gate, both its operands are now constant, so it too has a reader. Either way we save a third gate.
+A \emph{reader} of a signal is a gate that takes it as an operand. A signal with two or more readers \emph{branches}. In a topological order each gate comes after the gates it reads. In a minimum circuit every gate affects the output and computes a signal that differs from every earlier signal and its negation, since otherwise it could be removed or replaced by a wire. Hence every gate depends on both operands, and the first gate reads two distinct inputs.
+
+\step{Marked gates}
+Substitute constants for some signals, inputs or gate outputs, and \emph{mark} the gates that read them directly~\cite[Chapter~3, \S3]{KCKG}. A marked gate now depends on at most its other operand, so it computes a constant, that operand or its negation. We remove it, and its readers take the constant or the other operand, possibly negated, instead. Thus a substitution removes at least as many gates as it marks. For example, if $x$ has exactly two readers $A=x\land y$ and $B=x\xor z$, then $x=0$ gives $A=0$ and $B=z$, and both marked gates disappear.
+
+\noindent\emph{Third gate rule.} Suppose exactly two gates are marked, one of them becomes constant, like $A$, and the target stays nonconstant. Then a third gate can be removed. Indeed, the constant gate is not the output, so it has a reader, which now receives a constant. If this reader is unmarked, it is the third gate. Otherwise it is the other marked gate. Its operands, a fixed signal and the constant gate, are both constant, so it is constant too and likewise has a reader, the third gate.
+
+\step{Pair rule}
+Let $n\ge4$. If a gate of a minimum circuit for $F_{n,r}$ reads two inputs, at least one of them is read again. Otherwise all information about the pair passes through one bit, so fixing the pair gives at most two functions of the other inputs. But the pair weights $0,1,2$ leave three distinct functions $F_{n-2,r}$, $F_{n-2,r-1}$ and $F_{n-2,r-2}$. They test different residues, so only zero functions could coincide, and on $n-2\ge2$ bits only residue $3$ can be missing.
+
+\step{Extra reads}
+Let a minimum circuit with $S\ge1$ gates depend on all $n$ inputs. Among its $2S$ operands, each input and each gate except the output needs one read. We call the other reads \emph{extra}. Their number is
+\begin{equation}\label{eq:extra}
+                  2S-n-(S-1)=S+1-n ,
+\end{equation}
+and each branching signal uses at least one of them.
 
 \begin{lemma}\label{lem:step}
 For $n\ge5$ we have
@@ -169,23 +184,29 @@ For $n\ge5$ we have
 \]
 \end{lemma}
 \begin{proof}
-Fixing an input with three or more readers, or blocking one of two readers, saves three gates since the output remains nonconstant. So assume that in every minimum circuit each input has at most two readers and any repeated input feeds only \XOR{} gates.
+The three terms correspond to three substitutions: $x=0$ or $x=1$ removing three gates, and $y=\bar x$, with $x$ a suitable function of the other inputs, removing five gates and leaving $F_{n-2,r-1}$. It suffices to find one minimum circuit in which one of them works. At least three inputs remain, so the target stays nonconstant.
 
-\step{Delaying the next read}
-Write the first gate as $Q=x\xor y$, absorbing negations into the wires. For each later gate reading $x$ or $y$, count the gates following it. Minimize the sum of these counts over all minimum circuits starting with $Q$ and all their topological orders. Write the first such read as $T=x\xor w$, swapping $x,y$ if needed. Minimality gives $w\notin\{x,y,Q\}$. Before $T$ the pair is used only through $Q$. Swapping opposite bits preserves $w$, flips $T$ and preserves the answer
+\step{When one input suffices}
+If an input has three or more readers, fixing it removes them. If it has two readers and one is an \AND{}, its blocking value removes three gates by the third gate rule. So assume that in every minimum circuit each input has at most two readers, and an input read twice feeds only \XOR{} gates. We look for a pair of inputs whose substitution makes two gates constant at once.
+
+\step{Choosing two gates}
+By the pair rule the first gate reads an input that is read again, so it is an \XOR{}, $Q=x\xor y$ after absorbing negations into the wires. We delay the later reads of $x,y$ as long as possible. For each gate after $Q$ reading $x$ or $y$, count the gates that follow it, and call the sum the \emph{delay weight}. Among all minimum circuits that start with $Q$ and all their topological orders, choose one of least delay weight.
+
+Let $T$ be the first gate after $Q$ that reads $x$ or $y$, say $x$. As $x$ is now read twice, $T=x\xor w$. Here $w\notin\{x,y,Q\}$, since otherwise $T$ would be constant or equal to $Q$ or $y$. Before $T$ the pair is used only through $Q$, so $w$ depends only on $Q$ and the other bits $z$. The pairs $01$ and $10$ give the same target
 \[
           F_{n,r}(0,1,z)=F_{n,r}(1,0,z)=F_{n-2,r-1}(z)=:g(z).
 \]
-Thus neither $Q$ nor $T$ is the output, since $g$ is nonconstant.
+There $Q=1$, while $T$ changes when $x,y$ are swapped, since $w$ does not. As $g$ is nonconstant, neither $Q$ nor $T$ is the output, so both have readers.
 
-A sole reader of $T$ must be an \AND{}. Indeed, suppose it is $U=T\xor v$. If $v=x$ we have a third read. If $v=y$ we can replace both gates by $Q\xor w$, and if $v=w$ then $U=x$. Otherwise replace $T,U$ at $U$'s position by $w\xor v$ followed by $x\xor(w\xor v)$. The $m$ intervening gates do not use $T$ and move one place earlier. The read of $x$ moves $m+1$ places later, decreasing the sum.
+\step{Why a sole reader of $T$ is an AND}
+Suppose $T$ has a sole reader $U=T\xor v$. If $v=x$, then $x$ is read three times. If $v=y$, the gate $Q\xor w$ could replace $T$ and $U$. If $v=w$, then $U=x$. Otherwise use $(x\xor w)\xor v=x\xor(w\xor v)$. Delete $T$ and compute, at the position of $U$, first $w\xor v$ and then its \XOR{} with $x$. The $m$ gates between $T$ and $U$ do not read $T$, so the circuit stays correct and has the same size. These gates move one place earlier, adding at most $m$ to the delay weight, while the read of $x$ moves $m+1$ places later, subtracting $m+1$. So the weight drops, contrary to our choice.
 
 \step{Fixing the pair}
-If $T$ has a sole reader, choose $\tau$ to block it. Otherwise take any $\tau$. With $Q=1$, $w$ depends only on $z$. Set $x=w\xor\tau$, $y=\bar x$. Replace $Q,T$ by $1,\tau$. Any further read of $y$ comes after $T$, so $w$ is already available to supply it up to negation. This saves two gates and computes $g$.
+For $Q=1$ the signal $w$ depends only on $z$. Write it as $\tilde w(z)$. If $T$ has a sole reader, choose $\tau$ to block it, and otherwise take any $\tau$. Setting $x=\tilde w(z)\xor\tau$ and $y=\bar x$ gives $Q=1$, $T=\tau$ and the target $g(z)$. Replace $Q,T$ by these constants. All reads of $x$ disappear. A further read of $y$ comes after $T$, where $w$ is available, so it can read $w\xor\tau\xor1$, which is $w$ up to negation. No new gates are needed.
 
-Mark all readers of $Q,T$. Since $w\ne Q$, neither $Q$ nor $T$ is marked. Three marks suffice. With two, either the sole reader of $T$ is blocked or both read $T$ and one also reads $Q$. In either case a marked gate is constant and we save a third gate.
+Mark the readers of $Q$ and $T$, counting a common reader once. Neither $Q$ nor $T$ is marked, since $Q$ comes before $T$ and $T=x\xor w$ does not read $Q$ as $w\ne Q$. So the marked gates are removed in addition to $Q$ and $T$. With three or more marks at least five gates are removed. With two marks, either $T$ has a sole reader, which is blocked, or $T$ has two readers and one of them also reads $Q$, receiving two constants. Either way a marked gate is constant, and the third gate rule removes $2+2+1=5$ gates.
 
-A sole common reader would be an \AND{}. Then $w$ is independent of $x,y$ even before substitution. Fix $z$ with $g(z)=1$. The target on $x,y$ is $x\xor y$. But $(Q,T)=(x\xor y,x\xor w)$ runs through all four pairs, so the \AND{} singles out just one. For one value of $y$ it hides all changes of $x$, whose only paths pass through this gate. This is impossible.
+With one mark, $Q$ and $T$ have a sole common reader $R$, which is an \AND{}. This is impossible. No gate before $T$ reads $Q$, so $w$ is independent of $x,y$ even in the original circuit. Fix $z$ with $g(z)=1$. The target on $x,y$ is then $x\xor y$, since the pair must add exactly one to the weight. For fixed $w$ the pair $(Q,T)=(x\xor y,x\xor w)$ determines $x,y$, so the four assignments reach all four entries of the truth table of $R$. Only one entry is exceptional, and it occurs for one value of $y$. For the other value, changing $x$ does not change $R$, although every path from $x$ to the output passes through $R$. This contradicts the target $x\xor y$.
 \end{proof}
 
 \newpage
@@ -196,10 +217,7 @@ Let $E_j$ test for exactly one set bit among $j$ inputs. We will reduce $E_4$ to
 The function $E_4=F_{4,1}$ needs at least seven gates.
 \end{lemma}
 \begin{proof}
-Suppose a minimum circuit has $S\le6$ gates. In any minimum circuit with $S\ge1$ gates and $n$ essential inputs, the $2S$ gate inputs include one read of each primary and each nonoutput gate. The number of extra reads is
-\begin{equation}\label{eq:extra}
-                  2S-n-(S-1)=S+1-n .
-\end{equation}
+Suppose a minimum circuit has $S\le6$ gates.
 
 \step{Finding a path}
 From each input follow the unique reader until the path branches or reaches the output. At most three signals have multiple readers by~\eqref{eq:extra}. If all four paths branch, two have the same first branching signal.
@@ -310,7 +328,7 @@ The two-input step preserves $n-2r$. In the one-input step the floor term drops 
 \end{proof}
 
 \step{Formalization}
-The \href{https://github.com/aristk/mod4b2}{Lean 4.37.1 proof} uses only the standard toolchain. The function \texttt{build n r} in \texttt{MainTheorem.lean} calls \texttt{construct (List.range n) r} from \texttt{UpperBound.lean}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}. In Section~\ref{sec:four}, \texttt{Minimum.extra\_reads} yields~\eqref{eq:extra} and \texttt{private\_path} gives the path used in \texttt{one\_hot\_four}. Section~\ref{sec:three} corresponds to \texttt{four\_gates} and \texttt{joint\_size}, and Section~\ref{sec:finish} to \texttt{lower\_bound}.
+The \href{https://github.com/aristk/mod4b2}{Lean 4.37.1 proof} uses only the standard toolchain. The function \texttt{build n r} in \texttt{MainTheorem.lean} calls \texttt{construct (List.range n) r} from \texttt{UpperBound.lean}. Section~\ref{sec:step} corresponds to \texttt{Minimum.descend}, and \texttt{Minimum.extra\_reads} yields~\eqref{eq:extra}. In Section~\ref{sec:four}, \texttt{private\_path} gives the path used in \texttt{one\_hot\_four}. Section~\ref{sec:three} corresponds to \texttt{four\_gates} and \texttt{joint\_size}, and Section~\ref{sec:finish} to \texttt{lower\_bound}.
 
 \begin{thebibliography}{9}\small
 \bibitem{Stockmeyer}
