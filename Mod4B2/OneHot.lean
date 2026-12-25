@@ -8,10 +8,10 @@ namespace Mod4B2
 # Exactly one of four inputs needs seven gates
 
 The Boolean derivative is the complement of three-bit majority.
-A private path saves one gate for the first blocking condition, and
-at least one for a change of phase across the light assignments.
-If there is just one such change, the derivative circuit also has to
-provide the fully sensitive side signal, costing an extra gate.
+A private path saves one gate for the first blocking condition and one
+for the first change of phase. The derivative circuit must also provide
+the signal which reveals the phase on the light assignments. By the
+joint lower bound it has at least five gates, so the circuit has seven.
 -/
 
 variable {s d : List Nat} {i a k : Nat} {C D : Program} {v : Signal}
@@ -45,7 +45,6 @@ theorem one_budget (hs : s.Nodup) (hp : s.Perm (i::d)) (hl : d.length = 3)
   have he := one_derivative hs hp hl
   have hc : Computes (inputs d) D (atMostOne d) :=
     ⟨hD,by rw [← he]; exact ht.diff⟩
-  have h4 := four_gates (h := true) hd hl hc
   have ha : a ≠ 0 := by
     intro e
     obtain ⟨x,hx⟩ := realize_count (s := d) hd (k := 2) (by omega)
@@ -56,10 +55,9 @@ theorem one_budget (hs : s.Nodup) (hp : s.Perm (i::d)) (hl : d.length = 3)
     intro e
     obtain ⟨x,hx⟩ := realize_count (s := d) hd (k := 1) (by omega)
     exact one_signal hs hp hl (ht.flat e) x hx rfl
-  by_cases h1 : k = 1
-  · obtain ⟨v,hv,hh⟩ := ht.one h1
-    have := joint_lower hd hl hc hv (one_signal hs hp hl hh)
-    omega
+  have h1 : k = 1 := by have := ht.small; omega
+  obtain ⟨v,hv,hh⟩ := ht.one h1
+  have := joint_lower hd hl hc hv (one_signal hs hp hl hh.controls)
   omega
 
 theorem one_hot_four (h : Minimum (inputs s) (test s 1) C)
