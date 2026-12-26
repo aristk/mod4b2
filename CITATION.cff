@@ -14,12 +14,12 @@ keywords:
   - Circuit complexity
   - Boolean circuits
   - Circuit lower bounds
-  - MOD 4
   - Symmetric Boolean functions
   - Gate elimination
   - Boolean derivatives
   - Lean 4
   - Formal verification
+  - MOD 4
 preferred-citation:
   type: unpublished
   status: preprint
