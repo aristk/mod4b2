@@ -23,6 +23,6 @@ The script takes both files from the same commit at `HEAD` and prints the commit
 
 1. Start a [new upload on Zenodo](https://help.zenodo.org/docs/deposit/create-new-upload/). Upload the PDF and the source ZIP. Select the PDF for the preview.
 2. Select **Publication → Preprint**. Use the title, description, creator, keywords and related identifiers in [`.zenodo.json`](../.zenodo.json). Enter the family name **Kojevnikov** and given name **Arist**. Use English, version **0.1.0**, open access and the **Apache License 2.0**. The preprint is dated 26 December 2026.
-3. Review the draft, its file preview and its citation before publishing. Use one DOI for this version of the preprint and accompanying sources. After publication, add the assigned DOI to the preferred citation in [`CITATION.cff`](../CITATION.cff) and to the README.
+3. Review the draft, its file preview and its citation before publishing. Use one DOI for this version of the preprint and accompanying sources. The DOI **10.5281/zenodo.25651784** was reserved with the draft and is already in the PDF, [`CITATION.cff`](../CITATION.cff) and the README. It resolves only after publication. If the draft is deleted and recreated, the DOI changes: update these three files and rebuild with `scripts/package.sh`.
 
 This procedure uses the manual upload form. Zenodo also supports [metadata for GitHub archives](https://help.zenodo.org/docs/vcs/describe-software/zenodo-json/). Avoid a second record for the same version through GitHub release archiving.

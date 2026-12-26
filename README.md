@@ -1,6 +1,6 @@
 # The exact circuit size of modulo-four predicates
 
-**Arist Kojevnikov** · [Preprint v0.1.0](mod4b2.pdf) · [LaTeX source](mod4b2.tex) · [Lean theorems](Mod4B2/MainTheorem.lean)
+**Arist Kojevnikov** · [Preprint v0.1.0](mod4b2.pdf) · [LaTeX source](mod4b2.tex) · [Lean theorems](Mod4B2/MainTheorem.lean) · [DOI 10.5281/zenodo.25651784](https://doi.org/10.5281/zenodo.25651784)
 
 Let $C(n,r)$ be the minimum number of gates needed to recognize $n$-bit words of Hamming weight congruent to $r$ modulo four. Each gate computes an arbitrary Boolean function of two inputs over the full binary basis $B_2$. Fan-out, constants and negations are free.
 
