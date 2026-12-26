@@ -72,6 +72,8 @@ The critical case is $C(4,1)\ge7$. Six gates leave room for only three extra rea
 
 The proof adapts the analysis of XOR chains from the [English preprint by Kojevnikov, Kulikov and Yaroslavtsev](https://www.pdmi.ras.ru/preprint/2008/08-18.html) and the counting and restriction arguments from [Knuth's conjecture on the gate complexity of MOD 3](https://doi.org/10.5281/zenodo.25577356).
 
-## Preprint and citation
+## Citation and release
 
-Run `tectonic mod4b2.tex` to rebuild the PDF. See [CITATION.cff](CITATION.cff) for the preferred citation, [Zenodo deposit instructions](docs/zenodo.md) for the archive and [LICENSE](LICENSE) for the Apache 2.0 license.
+Arist Kojevnikov. *The exact circuit size of modulo-four predicates*. Preprint, Zenodo. [doi:10.5281/zenodo.25651784](https://doi.org/10.5281/zenodo.25651784).
+
+Run `tectonic mod4b2.tex` to rebuild the PDF. See [CITATION.cff](CITATION.cff), [Zenodo metadata](.zenodo.json), the [Zenodo deposit instructions](docs/zenodo.md) and [LICENSE](LICENSE).

@@ -11,14 +11,15 @@ doi: 10.5281/zenodo.25651784
 license: Apache-2.0
 abstract: "We determine the minimum number of gates over the full binary Boolean basis needed to recognize inputs of Hamming weight congruent to r modulo four. For n at least five the minimum is floor(5n/2) minus three, with one further gate saved exactly when n is congruent to 2r modulo four. We also give the exact values for smaller inputs. A two-bit counter attains the bound. The lower bound uses gate elimination and Boolean differentiation along a single path. The Lean 4 formalization proves optimality for every input length and residue without enumerating circuits and includes an executable circuit constructor."
 keywords:
+  - Circuit complexity
   - Boolean circuits
-  - circuit complexity
-  - symmetric Boolean functions
+  - Circuit lower bounds
   - MOD 4
-  - gate elimination
+  - Symmetric Boolean functions
+  - Gate elimination
   - Boolean derivatives
   - Lean 4
-  - formal verification
+  - Formal verification
 preferred-citation:
   type: unpublished
   status: preprint
@@ -28,5 +29,7 @@ preferred-citation:
       given-names: Arist
   year: 2026
   version: "0.1.0"
+  publisher:
+    name: Zenodo
   doi: 10.5281/zenodo.25651784
   url: "https://doi.org/10.5281/zenodo.25651784"

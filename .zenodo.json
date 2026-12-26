@@ -7,24 +7,26 @@
       "name": "Kojevnikov, Arist"
     }
   ],
-  "description": "We determine the minimum number of gates over the full binary Boolean basis needed to recognize inputs of Hamming weight congruent to r modulo four. For n at least five the minimum is floor(5n/2) minus three, with one further gate saved exactly when n is congruent to 2r modulo four. We also give the exact values for smaller inputs. A two-bit counter attains the bound. The lower bound uses gate elimination and Boolean differentiation along a single path. The Lean 4 formalization proves optimality for every input length and residue without enumerating circuits and includes an executable circuit constructor.",
+  "description": "<p>We determine the minimum number of gates over the full binary Boolean basis needed to recognize inputs of Hamming weight congruent to r modulo four. For n at least five the minimum is floor(5n/2) minus three, with one further gate saved exactly when n is congruent to 2r modulo four. We also give the exact values for smaller inputs. A two-bit counter attains the bound. The lower bound uses gate elimination and Boolean differentiation along a single path. The Lean 4 formalization proves optimality for every input length and residue without enumerating circuits and includes an executable circuit constructor.</p><p>The deposit includes the preprint, a complete formalization in Lean 4, and instructions for independently checking the proofs.</p>",
   "access_right": "open",
   "license": "Apache-2.0",
   "keywords": [
+    "Circuit complexity",
     "Boolean circuits",
-    "circuit complexity",
-    "symmetric Boolean functions",
+    "Circuit lower bounds",
     "MOD 4",
-    "gate elimination",
+    "Symmetric Boolean functions",
+    "Gate elimination",
     "Boolean derivatives",
     "Lean 4",
-    "formal verification"
+    "Formal verification"
   ],
   "related_identifiers": [
     {
       "identifier": "https://github.com/aristk/mod4b2",
       "scheme": "url",
-      "relation": "isSupplementedBy"
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
     },
     {
       "identifier": "10.1007/BF01683282",
